@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idle Diner</title>
+<style>
+  :root { --bg:#150d1f; --panel:#231733; --orange:#fb923c; --red:#ef4444; --gold:#fbbf24; --green:#34d399; --purple:#a78bfa; --text:#fdf4ea; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(600px 400px at 100% 0%, rgba(251,146,60,.22), transparent 70%), radial-gradient(500px 400px at 0% 100%, rgba(167,139,250,.18), transparent 70%); }
+  #app { max-width:620px; margin:0 auto; padding:0 10px 40px; }
+  .top { position:sticky; top:0; z-index:10; padding:8px 4px 8px; background:rgba(21,13,31,.92); backdrop-filter:blur(8px); text-align:center; border-bottom:1px solid rgba(255,255,255,.07); }
+  .back { position:absolute; left:6px; top:10px; color:#22d3ee; text-decoration:none; font-size:13px; }
+  .cash { font-size:34px; font-weight:900; color:var(--gold); text-shadow:0 0 18px rgba(251,191,36,.35); }
+  .sub { font-size:13px; opacity:.85; }
+  #boost { color:var(--orange); font-weight:800; }
+
+  #scene { position:relative; height:112px; margin:10px 0; border-radius:16px; overflow:hidden; cursor:pointer;
+    background:linear-gradient(180deg,#3b2457 0%,#3b2457 62%,#5b3a2a 62%,#4a2e22 100%); border:2px solid rgba(255,255,255,.08); }
+  #scene .counter { position:absolute; right:8px; bottom:14px; font-size:48px; }
+  #scene .hintline { position:absolute; left:0; right:0; top:8px; text-align:center; font-size:12px; opacity:.55; pointer-events:none; }
+  .cust { position:absolute; left:-50px; font-size:36px; background:none; border:0; padding:0; cursor:pointer; line-height:1;
+    animation:walk linear forwards; filter:drop-shadow(0 3px 2px rgba(0,0,0,.4)); }
+  .cust.vip { font-size:42px; filter:drop-shadow(0 0 10px var(--gold)); }
+  @keyframes walk { to { left:calc(100% - 90px); } }
+  .fl { position:absolute; font-weight:900; color:var(--gold); pointer-events:none; text-shadow:0 2px 4px #000; animation:fl .9s forwards; z-index:5; white-space:nowrap; }
+  @keyframes fl { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-34px); } }
+
+  .modes { display:flex; align-items:center; gap:6px; justify-content:center; font-size:13px; margin-bottom:8px; }
+  .modes button, .btn { font:inherit; border:0; color:#fff; cursor:pointer; border-radius:10px; padding:6px 14px; background:var(--panel); border:1px solid rgba(255,255,255,.12); }
+  .modes button.on { background:var(--orange); color:#2a1200; font-weight:800; border-color:transparent; }
+
+  .st { position:relative; display:flex; gap:10px; align-items:center; background:var(--panel); border-radius:16px; padding:10px; margin-bottom:8px; border:1px solid rgba(255,255,255,.06); }
+  .st.hide { display:none; }
+  .st.locked .icon { filter:grayscale(1) brightness(.6); }
+  .icon { font-size:40px; width:52px; text-align:center; flex:none; }
+  .mid { flex:1; min-width:0; }
+  .top2 { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+  .top2 b { font-size:15px; } .lv { font-size:12px; opacity:.8; }
+  .bar { height:10px; border-radius:6px; background:#120a1b; overflow:hidden; margin:5px 0 3px; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--green),#a3e635); }
+  .bar.ms { height:5px; margin:0 0 4px; } .bar.ms i { background:linear-gradient(90deg,var(--purple),#f0abfc); }
+  .info { display:flex; justify-content:space-between; font-size:11.5px; opacity:.8; gap:6px; flex-wrap:wrap; }
+  .buy { flex:none; width:96px; min-height:56px; border-radius:12px; border:0; font:inherit; font-weight:800; font-size:13px; line-height:1.2; color:#1b0e00;
+    background:linear-gradient(180deg,#fdba74,var(--orange)); cursor:pointer; box-shadow:0 3px 0 #b45309; padding:6px 4px; }
+  .buy:active { transform:translateY(2px); box-shadow:0 1px 0 #b45309; }
+  .buy:disabled { background:#3b3050; color:#8a7fa0; box-shadow:0 3px 0 #2a2140; cursor:default; }
+  .chef { font:inherit; font-size:11px; border:1px solid rgba(251,191,36,.5); background:none; color:var(--gold); border-radius:8px; padding:2px 8px; cursor:pointer; }
+  .chef:disabled { opacity:.4; cursor:default; } .chef.done { border-color:transparent; color:var(--green); }
+
+  .branch { margin-top:16px; padding:14px; border-radius:16px; background:linear-gradient(135deg,#2d1b4e,#3b1f3f); text-align:center; font-size:14px; }
+  .branch .btn { margin-top:8px; background:linear-gradient(90deg,var(--purple),#f472b6); font-weight:800; }
+  .branch .btn:disabled { opacity:.45; cursor:default; }
+  .reset { display:block; margin:18px auto 0; font-size:12px; opacity:.4; background:none; border:0; color:var(--text); text-decoration:underline; cursor:pointer; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px); background:#2d1b4e; border:1px solid var(--purple);
+    padding:10px 16px; border-radius:14px; font-size:14px; max-width:90%; text-align:center; transition:transform .3s; z-index:50; pointer-events:none; }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="back" href="../">&larr; Arcade</a>
+    <div class="cash">$<span id="cash">0</span></div>
+    <div class="sub">+$<span id="ips">0</span>/s &middot; &#11088; <span id="stars">0</span> <span id="boost"></span></div>
+  </header>
+  <div id="scene"><div class="hintline">Tap the customers for tips. Catch the VIP for a bonus!</div><div class="counter">&#127978;</div></div>
+  <div class="modes">Buy:
+    <button data-act="mode" data-m="1">&times;1</button>
+    <button data-act="mode" data-m="10">&times;10</button>
+    <button data-act="mode" data-m="max">Max</button>
+  </div>
+  <div id="list"></div>
+  <section class="branch">
+    <div>&#127775; <b>Branches</b>: each star gives <b>+15%</b> income for ever.</div>
+    <div id="branchInfo" style="opacity:.8;margin-top:4px"></div>
+    <button class="btn" id="branchBtn" data-act="branch">Open a new branch</button>
+  </section>
+  <button class="reset" data-act="reset">Reset all progress</button>
+</div>
+<div id="toast"></div>
+<script src="game.js"></script>
+</body>
+</html>
