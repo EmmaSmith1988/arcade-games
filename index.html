@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0%, #1b1450, #06071a 60%);
+    color: #e8e8f5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 48px 20px; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 6px; }
+  .sub { opacity: .7; margin: 0 0 36px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .card { display: block; text-decoration: none; color: inherit; background: #12154a; border-radius: 16px;
+    overflow: hidden; transition: transform .15s, box-shadow .15s; }
+  a.card:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .thumb { height: 140px; display: flex; align-items: center; justify-content: center; font-size: 56px; }
+  .golf { background: linear-gradient(135deg, #1a1040, #2b6fb3); }
+  .soon { background: #0d0f33; color: #444a99; }
+  .body { padding: 14px 16px 18px; }
+  .body h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  .body p { margin: 0; opacity: .7; font-size: .9rem; }
+  .soon .body, .card.soon { opacity: .6; }
+  footer { margin-top: 48px; opacity: .5; font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arcade</h1>
+  <p class="sub">Small browser games. No installs, just play.</p>
+  <div class="grid">
+    <a class="card" href="gravity-golf/">
+      <div class="thumb golf">&#127756;</div>
+      <div class="body"><h2>Gravity Golf</h2><p>Sling a ball round planets and into the hole. 5 levels.</p></div>
+    </a>
+    <div class="card soon">
+      <div class="thumb soon">?</div>
+      <div class="body"><h2>Coming soon</h2><p>Next game goes here.</p></div>
+    </div>
+  </div>
+  <footer>Built with plain HTML, JS and canvas.</footer>
+</main>
+</body>
+</html>
