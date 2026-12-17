@@ -56,6 +56,7 @@
   .die .kb { position:absolute; top:-7px; right:-5px; font-size:15px; filter:drop-shadow(0 1px 2px #000); pointer-events:none; }
   .die .lock { position:absolute; bottom:-11px; left:50%; transform:translateX(-50%); font-size:13px; opacity:0; transition:opacity .15s; pointer-events:none; }
   .die.held { transform:translateY(-15px); box-shadow:inset -3px -4px 0 rgba(0,0,0,.13), 0 0 0 3px var(--blue), 0 22px 12px rgba(0,0,0,.35); } .die.held .lock { opacity:1; }
+  .die .lock { color:var(--blue); font-weight:900; }
   .die.in { box-shadow:inset -3px -4px 0 rgba(0,0,0,.13), 0 0 0 3px var(--gold), 0 0 16px rgba(251,191,36,.8), 0 9px 12px rgba(0,0,0,.45); }
   .die.dim { opacity:.35; }
   .die.rolling { animation:tumble .5s linear infinite; }
@@ -67,10 +68,16 @@
   .die.k-frost { background:linear-gradient(145deg,#f0f9ff,#7dd3fc); --pip:#0c4a6e; }
   .die.k-lucky { background:linear-gradient(145deg,#dcfce7,#22c55e); --pip:#14532d; }
   .die.k-wild { background:conic-gradient(from 30deg,#f472b6,#fbbf24,#34d399,#38bdf8,#a78bfa,#f472b6); --pip:#fff; } .die.k-wild .pip { box-shadow:0 0 0 1px rgba(0,0,0,.35); }
+  /* picked dice: a later, more specific rule so special dice (e.g. Loaded) also get the highlight */
+  .tray .die.held { transform:translateY(-15px); box-shadow:inset -3px -4px 0 rgba(0,0,0,.2), 0 0 0 3px var(--gold), 0 0 18px rgba(251,191,36,.85), 0 22px 12px rgba(0,0,0,.35); }
+  .tray .die.held .lock { color:var(--gold); }
   .btns { display:flex; gap:10px; } .btns .btn { flex:1; padding:14px 8px; }
   .infoline { display:flex; justify-content:center; gap:10px; font-size:13px; }
   .trinkets { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; min-height:62px; }
   .tr { width:56px; height:62px; border-radius:12px; background:linear-gradient(180deg,#24467a,var(--panel)); border:2px solid #3b6aa8; font-size:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; padding:0; color:inherit; }
+  .tr { touch-action:none; cursor:grab; user-select:none; } .tr .no { position:absolute; top:2px; left:5px; font-size:10px; font-weight:900; opacity:.6; }
+  .tr.ph { opacity:.25; } .tr.ghost { position:fixed; z-index:99; pointer-events:none; transform:scale(1.15) rotate(-4deg); box-shadow:0 10px 24px rgba(0,0,0,.6), 0 0 18px var(--gold); border-color:var(--gold); cursor:grabbing; }
+  .trhint { text-align:center; font-size:11.5px; opacity:.6; margin-top:-2px; }
   .tr.empty { border-style:dashed; opacity:.35; cursor:default; font-size:12px; } .tr.off { filter:grayscale(1); opacity:.5; }
   .tr.pulse { animation:jump .38s; box-shadow:0 0 18px var(--gold); }
   .float { position:fixed; z-index:90; font-weight:900; font-size:20px; pointer-events:none; text-shadow:0 2px 3px #000; animation:fl 1s forwards; white-space:nowrap; transform:translateX(-50%); }
@@ -85,6 +92,14 @@
   .blind .eff { grid-column:2 / 4; font-size:12.5px; color:#fecaca; }
   .items { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
   .item { background:rgba(16,41,74,.94); border:2px solid #29548f; border-radius:16px; padding:10px; text-align:center; display:flex; flex-direction:column; gap:6px; align-items:center; }
+  .items.three { grid-template-columns:repeat(3,1fr); } .items.three .item p { font-size:11px; } .items.three .item .art { font-size:34px; }
+  h3.sub { margin:4px 0 -2px; font-size:16px; }
+  .item.pack { border-color:var(--gold); background:linear-gradient(180deg,#3a2a10,rgba(16,41,74,.94)); }
+  .popts { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  .popt { display:flex; align-items:center; gap:12px; text-align:left; font:inherit; color:inherit; background:var(--panel2); border:2px solid #29548f; border-radius:14px; padding:10px; }
+  button.popt { cursor:pointer; } button.popt:hover { border-color:var(--gold); }
+  .popt .pa { font-size:36px; width:48px; text-align:center; flex:none; } .popt .pt { display:flex; flex-direction:column; gap:2px; } .popt small { opacity:.85; line-height:1.35; }
+  .die.mini { width:46px; flex:none; cursor:default; }
   .item .art { font-size:40px; line-height:1; } .item b { font-size:14px; } .item p { margin:0; font-size:12px; line-height:1.35; opacity:.9; flex:1; }
   .item.sold { opacity:.35; } .item .tagk { font-size:10.5px; font-weight:800; letter-spacing:.5px; color:var(--blue); }
   .shophead { display:flex; justify-content:space-between; align-items:center; gap:8px; }

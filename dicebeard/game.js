@@ -92,6 +92,12 @@
     tooth:   { name: "Gold Tooth", art: "🦷", price: 5, desc: "Earn $3 at the end of every round.", fx: null },
   };
   const TR_IDS = Object.keys(TR);
+  const DIE_KINDS = ["loaded", "golden", "fire", "frost", "lucky", "wild"];
+  const CHART_POOL = ["high", "pair", "pair", "twopair", "three", "three", "straight", "fullhouse", "four"];
+  const PACKS = {
+    dice:    { name: "Dice Crate", art: "📦", price: 4, desc: "Open it and pick 1 of 3 special dice." },
+    trinket: { name: "Treasure Chest", art: "🧰", price: 5, desc: "Open it and pick 1 of 3 trinkets." },
+  };
 
   // ---------------------------------------------------------------- blinds & bosses
   const BASE = [225, 700, 1800, 4400, 9500];            // score needed per ante (small blind)
@@ -151,10 +157,16 @@
   const pipChips = (v) => (bossFx().cursed && v === 6 ? 0 : v);
 
   // Builds the list of scoring events (animated one by one) and the final total.
+  // The dice the player picked (max 5) form the hand, and every picked die scores.
+  function selRes() {
+    const ids = [...S.R.held].sort((a, b) => a - b);
+    if (!ids.length) return null;
+    return { ids, res: resolve(ids.map((i) => S.G.dice[i])) };
+  }
   function computeScore() {
-    const g = S.G, R = S.R, res = resolve(g.dice), b = baseOf(res.type);
+    const g = S.G, R = S.R, sr = selRes(), res = sr.res, b = baseOf(res.type);
     const events = [{ src: "hand", c: b.c, m: b.m }];
-    const sc = res.idx.slice().sort((a, c) => a - c).map((i) => ({ i, v: res.vals[i], kind: g.dice[i].kind }));
+    const sc = sr.ids.map((i, k) => ({ i, v: res.vals[k], kind: g.dice[i].kind }));
     for (const d of sc) {
       const ev = { src: { die: d.i }, c: pipChips(d.v) };
       if (d.kind === "frost") ev.c += 30;
@@ -217,7 +229,9 @@
   function hold(i) {
     const R = S.R;
     if (!R || R.busy || !R.rolled || R.over) return;
-    if (R.held.has(i)) R.held.delete(i); else R.held.add(i);
+    if (R.held.has(i)) R.held.delete(i);
+    else if (R.held.size >= 5) { toast("You can pick up to 5 dice for a hand"); return; }
+    else R.held.add(i);
     drawDice(); paintBtns(); paintPreview();
   }
   function reroll() {
@@ -231,11 +245,11 @@
 
   async function scoreHand() {
     const g = S.G, R = S.R;
-    if (!R || R.busy || !R.rolled || R.over) return;
+    if (!R || R.busy || !R.rolled || R.over || !R.held.size) return;
     R.busy = true; paintBtns();
     const r = computeScore();
     const inSc = new Set(r.sc.map((d) => d.i));
-    document.querySelectorAll(".tray .die").forEach((e) => { e.classList.remove("in", "held"); if (!inSc.has(+e.dataset.i)) e.classList.add("dim"); });
+    document.querySelectorAll(".tray .die").forEach((e) => { e.classList.remove("held"); if (!inSc.has(+e.dataset.i)) e.classList.add("dim"); });
     $("hname").textContent = HANDS[r.type].name + (lvl(r.type) ? " · Lv " + (lvl(r.type) + 1) : "");
     let chips = 0, mult = 0;
     const cEl = $("cch"), mEl = $("cml");
@@ -291,48 +305,86 @@
 
   // ---------------------------------------------------------------- shop
   function genShop() {
-    const g = S.G, items = [];
-    const pool = shuffle(TR_IDS.filter((id) => !owns(id)));
-    pool.slice(0, 2).forEach((id) => items.push({ type: "trinket", id, price: TR[id].price }));
-    const kind = pick(["loaded", "golden", "fire", "frost", "lucky", "lucky", "wild", "fire"]);
-    items.push({ type: "die", id: kind, price: KINDS[kind].price });
-    const hid = pick(["high", "pair", "pair", "twopair", "three", "three", "straight", "fullhouse", "four"]);
-    items.push({ type: "chart", id: hid, price: 4 });
-    if (g.dice.length < 7) items.push({ type: "slot", id: "slot", price: 10 });
+    const g = S.G, items = [], used = new Set(g.trinkets.map((t) => t.id));
+    const types = ["trinket", "trinket", "die", "chart"];
+    if (g.dice.length < 7) types.push("slot");
+    let slotUsed = false;
+    for (let k = 0; k < 3; k++) {
+      let ty = pick(types);
+      if (ty === "slot") { if (slotUsed) ty = "chart"; slotUsed = true; }
+      if (ty === "trinket") {
+        const c = TR_IDS.filter((id) => !used.has(id));
+        if (c.length) { const id = pick(c); used.add(id); items.push({ type: "trinket", id, price: TR[id].price }); continue; }
+        ty = "chart";
+      }
+      if (ty === "die") { const kind = pick(DIE_KINDS); items.push({ type: "die", id: kind, price: KINDS[kind].price }); }
+      else if (ty === "chart") { const hid = pick(CHART_POOL); items.push({ type: "chart", id: hid, price: 4 }); }
+      else items.push({ type: "slot", id: "slot", price: 10 });
+    }
+    for (let k = 0; k < 2; k++) { const id = pick(["dice", "trinket"]); items.push({ type: "pack", id, price: PACKS[id].price }); }
     return items;
   }
   function openShop() {
     S.shop = { items: genShop(), rerolls: 0 };
     S.screen = "shop"; render();
   }
+  // Adds a special die: replaces a plain die, or asks which die to replace. onDone runs once it is placed.
+  function addDie(kind, onDone) {
+    const g = S.G, plain = g.dice.findIndex((d) => d.kind === "plain");
+    if (plain >= 0) { g.dice[plain].kind = kind; onDone(); closeModal(); toast(KINDS[kind].name + " added to your dice!"); render(); return; }
+    S.pending = { kind, onDone };
+    modal("<h3>Replace which die?</h3><p>All your dice are special already. Pick one to swap for the " + KINDS[kind].name + ".</p><div class=\"pick\">" +
+      g.dice.map((d, k) => '<button class="die k-' + d.kind + '" data-act="replace" data-i="' + k + '"><span class="face">' + faceHtml(3) + '</span><span class="kb">' + KINDS[d.kind].badge + "</span></button>").join("") +
+      '</div><div class="mbtns"><button class="btn ghost" data-act="repcancel">Cancel</button></div>');
+  }
+  function replaceDie(k) {
+    const g = S.G, p = S.pending;
+    if (!p || !g.dice[k]) return;
+    g.dice[k].kind = p.kind; S.pending = null; p.onDone(); closeModal(); toast(KINDS[p.kind].name + " added to your dice!"); render();
+  }
+  function repCancel() { S.pending = null; if (S.packOpen) showPack(); else closeModal(); }
   function buy(i) {
     const g = S.G, it = S.shop.items[i];
-    if (!it || it.sold || g.money < it.price) { if (it && !it.sold) toast("Not enough gold!"); return; }
+    if (!it || it.sold) return;
+    if (g.money < it.price) { toast("Not enough gold!"); return; }
+    const paid = () => { g.money -= it.price; it.sold = true; };
     if (it.type === "trinket") {
-      if (g.trinkets.length >= 5) { toast("Trinket slots are full. Sell one first!"); return; }
-      g.money -= it.price; g.trinkets.push({ id: it.id }); it.sold = true;
+      if (g.trinkets.length >= 5) { toast("Trinket slots are full. Tap one to sell it first!"); return; }
+      paid(); g.trinkets.push({ id: it.id });
     } else if (it.type === "chart") {
-      g.money -= it.price; g.levels[it.id] = lvl(it.id) + 1; it.sold = true; toast(HANDS[it.id].name + " is now level " + (lvl(it.id) + 1) + "!");
+      paid(); g.levels[it.id] = lvl(it.id) + 1; toast(HANDS[it.id].name + " is now level " + (lvl(it.id) + 1) + "!");
     } else if (it.type === "slot") {
       if (g.dice.length >= 7) return;
-      g.money -= it.price; g.dice.push({ kind: "plain", v: 1 }); it.sold = true; toast("You gained an extra die! 🎲");
+      paid(); g.dice.push({ kind: "plain", v: 1 }); toast("You gained an extra die! 🎲");
     } else if (it.type === "die") {
-      const plain = g.dice.findIndex((d) => d.kind === "plain");
-      if (plain >= 0) { g.money -= it.price; g.dice[plain].kind = it.id; it.sold = true; toast(KINDS[it.id].name + " added to your dice!"); }
-      else {
-        modal("<h3>Replace which die?</h3><p>All your dice are special already. Pick one to replace with the " + KINDS[it.id].name + ".</p><div class=\"pick\">" +
-          g.dice.map((d, k) => '<button class="die k-' + d.kind + '" data-act="replace" data-i="' + k + '" data-s="' + i + '"><span class="face">' + faceHtml(3) + '</span><span class="kb">' + KINDS[d.kind].badge + "</span></button>").join("") +
-          '</div><div class="mbtns"><button class="btn ghost" data-act="close">Cancel</button></div>');
-        return;
-      }
+      addDie(it.id, paid); return;
+    } else if (it.type === "pack") {
+      if (it.id === "trinket" && g.trinkets.length >= 5) { toast("Trinket slots are full. Tap one to sell it first!"); return; }
+      paid();
+      const opts = it.id === "dice" ? shuffle(DIE_KINDS.slice()).slice(0, 3) : shuffle(TR_IDS.filter((id) => !owns(id))).slice(0, 3);
+      S.packOpen = { kind: it.id, opts };
+      render(); showPack(); return;
     }
     render();
   }
-  function replaceDie(k, s) {
-    const g = S.G, it = S.shop.items[s];
-    if (!it || it.sold || g.money < it.price) return;
-    g.money -= it.price; g.dice[k].kind = it.id; it.sold = true; closeModal(); toast(KINDS[it.id].name + " added to your dice!"); render();
+  const dieMini = (kind) => '<span class="die mini k-' + kind + '"><span class="face">' + faceHtml(5) + '</span><span class="kb">' + KINDS[kind].badge + "</span></span>";
+  function showPack() {
+    const P = S.packOpen, K = PACKS[P.kind];
+    modal('<div style="font-size:50px">' + K.art + "</div><h3>" + K.name + "</h3><p>Pick one to keep:</p><div class=\"popts\">" + P.opts.map((id, k) => {
+      const o = P.kind === "dice" ? KINDS[id] : TR[id];
+      return '<button class="popt" data-act="packpick" data-k="' + k + '">' + (P.kind === "dice" ? dieMini(id) : '<span class="pa">' + o.art + "</span>") +
+        '<span class="pt"><b>' + o.name + "</b><small>" + o.desc + "</small></span></button>";
+    }).join("") + '</div><div class="mbtns"><button class="btn ghost" data-act="packskip">Skip</button></div>');
   }
+  function packPick(k) {
+    const P = S.packOpen; if (!P) return;
+    const id = P.opts[k]; if (!id) return;
+    if (P.kind === "trinket") {
+      if (S.G.trinkets.length >= 5) { toast("Trinket slots are full!"); return; }
+      S.G.trinkets.push({ id }); S.packOpen = null; closeModal(); toast(TR[id].name + " joins your crew!"); render();
+    } else addDie(id, () => { S.packOpen = null; });
+  }
+  function packSkip() { S.packOpen = null; closeModal(); }
   function shopReroll() {
     const cost = 2 + S.shop.rerolls;
     if (S.G.money < cost) { toast("Not enough gold!"); return; }
@@ -348,6 +400,11 @@
     const t = S.G.trinkets[j]; if (!t) return;
     S.G.money += Math.floor(TR[t.id].price / 2); S.G.trinkets.splice(j, 1); closeModal(); render();
   }
+  function deckModal() {
+    const g = S.G;
+    modal("<h3>Your dice (" + g.dice.length + ")</h3><div class=\"popts\">" + g.dice.map((d) => '<div class="popt">' + dieMini(d.kind) + '<span class="pt"><b>' + KINDS[d.kind].name +
+      "</b><small>" + KINDS[d.kind].desc + "</small></span></div>").join("") + '</div><div class="mbtns"><button class="btn" data-act="close">Close</button></div>');
+  }
   function handsModal() {
     modal("<h3>Your hands</h3><p style=\"opacity:.75\">Buy Sea Charts in the shop to level up a hand.</p><table class=\"hl\">" +
       HAND_ORDER.slice().reverse().map((t) => { const b = baseOf(t); return "<tr><td><b>" + HANDS[t].name + (lvl(t) ? " <span style=\"color:var(--gold)\">Lv " + (lvl(t) + 1) + "</span>" : "") + "</b><br><small style=\"opacity:.7\">" + HANDS[t].ex + "</small></td><td class=\"n\"><span style=\"color:#7dd3fc\">" + b.c + "</span> × <span style=\"color:#fca5a5\">" + b.m + "</span></td></tr>"; }).join("") +
@@ -357,13 +414,16 @@
   // ---------------------------------------------------------------- rendering
   function trinketBar() {
     const g = S.G;
-    let h = g.trinkets.map((t, j) => '<button class="tr' + (S.R && bossFx().mutiny && j === 0 && S.screen === "play" ? " off" : "") + '" data-act="trinket" data-j="' + j + '" data-t="' + t.id + '">' + TR[t.id].art + "</button>").join("");
+    let h = g.trinkets.map((t, j) => '<div class="tr' + (S.R && bossFx().mutiny && j === 0 && S.screen === "play" ? " off" : "") + '" data-j="' + j + '"><span class="no">' + (j + 1) + "</span>" + TR[t.id].art + "</div>").join("");
     for (let k = g.trinkets.length; k < 5; k++) h += '<div class="tr empty">trinket</div>';
     return h;
   }
+  function trinketsHtml() {
+    return '<div class="trinkets" id="trs">' + trinketBar() + '</div><div class="trhint">Trinkets trigger left → right. Drag to reorder, tap for info.</div>';
+  }
   function hudHtml() {
     const g = S.G;
-    return '<div class="hud"><a href="../">← Arcade</a><span class="pill">Port ' + g.ante + "/5</span><span class=\"pill\" id=\"bl\">" + BLIND_NAME[g.blind] + '</span><span class="sp"></span><button class="pill pb" data-act="hands">📜</button><span class="pill gold" id="mon">$' + g.money + "</span></div>";
+    return '<div class="hud"><a href="../" title="Back to arcade">← 🕹️</a><span class="pill">Port ' + g.ante + "/5</span><span class=\"pill\" id=\"bl\">" + BLIND_NAME[g.blind] + '</span><span class="sp"></span><button class="pill pb" data-act="deck">🎲</button><button class="pill pb" data-act="hands">📜</button><span class="pill gold" id="mon">$' + g.money + "</span></div>";
   }
   function paintHud() {
     if ($("mon")) $("mon").textContent = "$" + S.G.money;
@@ -376,27 +436,29 @@
     $("bar").style.width = Math.min(100, (R.score / R.target) * 100) + "%";
   }
   function drawDice() {
-    const g = S.G, R = S.R, res = resolve(g.dice);
+    const g = S.G, R = S.R, sr = R.rolled ? selRes() : null, shown = {};
+    if (sr) sr.ids.forEach((i, k) => (shown[i] = sr.res.vals[k]));
     const tray = $("tray"); if (!tray) return;
     tray.style.setProperty("--n", g.dice.length);
-    tray.innerHTML = g.dice.map((d, i) => '<button class="die k-' + d.kind + (R.held.has(i) ? " held" : "") + '" data-act="die" data-i="' + i + '"><span class="face">' + faceHtml(R.rolled ? res.vals[i] : d.v) +
-      '</span><span class="kb">' + KINDS[d.kind].badge + '</span><span class="lock">🔒</span></button>').join("");
+    tray.innerHTML = g.dice.map((d, i) => '<button class="die k-' + d.kind + (R.held.has(i) ? " held" : "") + '" data-act="die" data-i="' + i + '"><span class="face">' + faceHtml(shown[i] || d.v) +
+      '</span><span class="kb">' + KINDS[d.kind].badge + '</span><span class="lock">✔</span></button>').join("");
   }
   function paintBtns() {
     const R = S.R; if (!R || !$("rr")) return;
     const allHeld = R.held.size >= S.G.dice.length;
     $("rr").disabled = R.busy || R.over || R.rerolls < 1 || allHeld || !R.rolled;
-    $("rr").textContent = "Reroll (" + R.rerolls + ")";
-    $("sc").disabled = R.busy || R.over || !R.rolled;
+    $("rr").textContent = "Reroll others (" + R.rerolls + ")";
+    $("sc").disabled = R.busy || R.over || !R.rolled || !R.held.size;
     paintHud();
   }
   function paintPreview() {
     const R = S.R, g = S.G; if (!R || !R.rolled || R.busy) return;
-    const res = resolve(g.dice), b = baseOf(res.type);
-    const pips = res.idx.reduce((s, i) => s + pipChips(res.vals[i]), 0), inSc = new Set(res.idx);
+    const sr = selRes();
+    if (!sr) { $("hname").textContent = "Tap dice to pick your hand"; $("cch").textContent = "0"; $("cml").textContent = "0"; return; }
+    const res = sr.res, b = baseOf(res.type);
+    const pips = res.vals.reduce((s, v) => s + pipChips(v), 0);
     $("hname").textContent = HANDS[res.type].name + (lvl(res.type) ? " · Lv " + (lvl(res.type) + 1) : "");
     $("cch").textContent = b.c + pips; $("cml").textContent = b.m;
-    document.querySelectorAll(".tray .die").forEach((e) => e.classList.toggle("in", inSc.has(+e.dataset.i)));
   }
 
   function playHtml() {
@@ -406,8 +468,8 @@
       '<div class="boss' + (bf ? "" : " none") + '">' + (bf ? "⚠️ <b>" + bf.name + ":</b> " + bf.desc : "·") + "</div>" +
       '<div class="calc"><div class="hname" id="hname">Rolling...</div><div class="cm"><span class="chips" id="cch">0</span><span class="x">×</span><span class="mult" id="cml">0</span></div></div>' +
       '<div class="tray" id="tray"></div><div class="infoline"><span class="pill" id="hl"></span><span class="pill" id="rl"></span></div>' +
-      '<div class="btns"><button class="btn blue" id="rr" data-act="reroll">Reroll</button><button class="btn" id="sc" data-act="score">Score hand</button></div>' +
-      '<div class="trinkets">' + trinketBar() + "</div>";
+      '<div class="btns"><button class="btn blue" id="rr" data-act="reroll">Reroll</button><button class="btn" id="sc" data-act="score">Score picked</button></div>' +
+      trinketsHtml();
   }
 
   function titleHtml() {
@@ -415,7 +477,7 @@
       '<path d="M102 20 q48 22 0 70z" fill="#f4efe2" stroke="#b9ad8c" stroke-width="2"/><path d="M96 28 q-42 20 0 56z" fill="#e8dfc6" stroke="#b9ad8c" stroke-width="2"/><rect x="118" y="44" width="22" height="22" rx="5" fill="#fff" stroke="#1c1c2e" stroke-width="2"/><circle cx="125" cy="51" r="2.6" fill="#1c1c2e"/><circle cx="133" cy="59" r="2.6" fill="#1c1c2e"/><circle cx="129" cy="55" r="2.6" fill="#1c1c2e"/>' +
       '<path d="M102 14 l22 8 -22 8z" fill="#ef4444"/></svg>';
     return '<div class="center">' + shipArt + "<h1>Dicebeard's<br>Gambit</h1><p>Roll the bones, beat the blinds and sail through 5 ports to claim Davy Jones' treasure!</p>" +
-      '<ul class="rules"><li>Each hand: your dice roll. <b>Tap dice to lock them</b>, then reroll the rest.</li><li>Your best combo sets your <b style="color:#7dd3fc">Chips</b> × <b style="color:#fca5a5">Mult</b>. Pips on the dice add chips!</li>' +
+      '<ul class="rules"><li>Each hand: your dice roll. <b>Tap up to 5 dice to pick them</b>. Reroll the others, or score the ones you picked.</li><li>The combo your picked dice make sets your <b style="color:#7dd3fc">Chips</b> × <b style="color:#fca5a5">Mult</b>, and every picked die adds its pips as chips!</li><li>Trinkets trigger from left to right. Drag them to change the order.</li>' +
       "<li>Beat the target score before you run out of hands.</li><li>Spend gold on trinkets, special dice and Sea Charts that level up your hands.</li></ul>" +
       (S.best ? "<p>Best: reached port " + S.best + "</p>" : "") +
       '<button class="btn" data-act="start">Set sail! ⛵</button></div>';
@@ -428,20 +490,23 @@
         (st === "cur" ? '<button class="btn sm" data-act="play">Play</button>' : "") + '</div><div class="tg">Score at least <b>' + fmt(target(g.ante, b)) + "</b> · Reward $" + BLIND_PAY[b] + "</div>" +
         (boss ? '<div class="eff">⚠️ ' + boss.desc + "</div>" : "") + "</div>";
     }).join("");
-    return hudHtml() + '<h2 style="text-align:center;margin-top:4px">Port ' + g.ante + (g.ante === 5 ? " · Davy Jones' Lair" : "") + '</h2><div class="blinds">' + cards + '</div><div class="trinkets">' + trinketBar() + "</div>";
+    return hudHtml() + '<h2 style="text-align:center;margin-top:4px">Port ' + g.ante + (g.ante === 5 ? " · Davy Jones' Lair" : "") + '</h2><div class="blinds">' + cards + "</div>" + trinketsHtml();
   }
   function shopHtml() {
     const g = S.G, cost = 2 + S.shop.rerolls;
-    const items = S.shop.items.map((it, i) => {
+    const card = (it, i) => {
       let art, name, desc, tag;
       if (it.type === "trinket") { const T = TR[it.id]; art = T.art; name = T.name; desc = T.desc; tag = "TRINKET"; }
       else if (it.type === "die") { const K = KINDS[it.id]; art = K.art; name = K.name; desc = K.desc; tag = "SPECIAL DIE"; }
       else if (it.type === "chart") { const H = HANDS[it.id]; art = "🗺️"; name = "Sea Chart: " + H.name; desc = "Level up " + H.name + ": +" + H.lc + " Chips and +" + H.lm + " Mult. (Now level " + (lvl(it.id) + 1) + ")"; tag = "SEA CHART"; }
+      else if (it.type === "pack") { const P = PACKS[it.id]; art = P.art; name = P.name; desc = P.desc; tag = "PACK"; }
       else { art = "🎲"; name = "Extra Die"; desc = "Add another die to your hand (max 7). More dice, bigger combos!"; tag = "UPGRADE"; }
-      return '<div class="item' + (it.sold ? " sold" : "") + '"><div class="tagk">' + tag + '</div><div class="art">' + art + "</div><b>" + name + "</b><p>" + desc + '</p><button class="btn sm" data-act="buy" data-i="' + i + '"' + (it.sold || g.money < it.price ? " disabled" : "") + ">" + (it.sold ? "Sold" : "Buy $" + it.price) + "</button></div>";
-    }).join("");
-    return hudHtml() + '<div class="shophead"><h2>🛒 Port Market</h2><button class="btn blue sm" data-act="shopreroll"' + (g.money < cost ? " disabled" : "") + ">Reroll $" + cost + '</button></div><div class="items">' + items +
-      '</div><div class="trinkets">' + trinketBar() + '</div><p style="text-align:center;font-size:12px;opacity:.7;margin:0">Tap a trinket to sell it. Dice: ' + g.dice.map((d) => KINDS[d.kind].badge || "🎲").join(" ") + '</p><button class="btn" data-act="next">Next blind ▶</button>';
+      return '<div class="item' + (it.type === "pack" ? " pack" : "") + (it.sold ? " sold" : "") + '"><div class="tagk">' + tag + '</div><div class="art">' + art + "</div><b>" + name + "</b><p>" + desc + '</p><button class="btn sm" data-act="buy" data-i="' + i + '"' + (it.sold || g.money < it.price ? " disabled" : "") + ">" + (it.sold ? "Sold" : (it.type === "pack" ? "Open $" : "Buy $") + it.price) + "</button></div>";
+    };
+    const items = S.shop.items.map((it, i) => (it.type === "pack" ? "" : card(it, i))).join("");
+    const packs = S.shop.items.map((it, i) => (it.type === "pack" ? card(it, i) : "")).join("");
+    return hudHtml() + '<div class="shophead"><h2>🛒 Port Market</h2><button class="btn blue sm" data-act="shopreroll"' + (g.money < cost ? " disabled" : "") + ">Reroll $" + cost + '</button></div><div class="items three">' + items + '</div><h3 class="sub">📦 Packs</h3><div class="items">' + packs +
+      '</div>' + trinketsHtml() + '<button class="btn" data-act="next">Next blind ▶</button>';
   }
   function overHtml() {
     const g = S.G;
@@ -482,9 +547,12 @@
       case "win": closeModal(); saveBest(5); S.screen = "win"; render(); break;
       case "next": S.screen = "blind"; render(); break;
       case "buy": buy(+d.i); break;
-      case "replace": replaceDie(+d.i, +d.s); break;
+      case "replace": replaceDie(+d.i); break;
+      case "repcancel": repCancel(); break;
+      case "packpick": packPick(+d.k); break;
+      case "packskip": packSkip(); break;
+      case "deck": deckModal(); break;
       case "shopreroll": shopReroll(); break;
-      case "trinket": sellInfo(+d.j); break;
       case "sell": sell(+d.j); break;
     }
   }
@@ -492,6 +560,43 @@
     const el = e.target.closest("[data-act]");
     if (el) act(el.dataset.act, el.dataset);
   });
-  window.__DB = { S, act, computeScore, classify, resolve, HANDS, TR, KINDS, BOSSES, target, genShop, handsMax, rerollsMax };
+  // ---- drag trinkets to reorder (pointer events work for mouse and touch); a plain tap opens info
+  let drag = null;
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".tr[data-j]");
+    if (!el || e.button > 0) return;
+    drag = { el, j: +el.dataset.j, x: e.clientX, y: e.clientY, moved: false, ghost: null };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      if (S.screen === "play" && S.R && S.R.busy) { drag = null; return; }
+      drag.moved = true;
+      const r = drag.el.getBoundingClientRect(), gh = drag.el.cloneNode(true);
+      gh.classList.add("ghost"); gh.style.width = r.width + "px"; gh.style.height = r.height + "px";
+      document.body.appendChild(gh); drag.ghost = gh; drag.w = r.width; drag.h = r.height;
+      drag.el.classList.add("ph");
+    }
+    e.preventDefault();
+    drag.ghost.style.left = (e.clientX - drag.w / 2) + "px"; drag.ghost.style.top = (e.clientY - drag.h / 2) + "px";
+    const box = $("trs"); if (!box) return;
+    const tiles = [...box.querySelectorAll(".tr[data-j]")].filter((t) => t !== drag.el);
+    const before = tiles.find((t) => { const r = t.getBoundingClientRect(); return e.clientY < r.bottom && e.clientX < r.left + r.width / 2; });
+    if (before) { if (drag.el.nextSibling !== before) box.insertBefore(drag.el, before); }
+    else { const last = tiles[tiles.length - 1]; if (last && last.nextSibling !== drag.el) box.insertBefore(drag.el, last.nextSibling); }
+  });
+  function endDrag() {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.moved) { sellInfo(d.j); return; }
+    d.ghost.remove();
+    const old = S.G.trinkets.slice(), order = [...$("trs").querySelectorAll(".tr[data-j]")].map((t) => +t.dataset.j);
+    S.G.trinkets = order.map((j) => old[j]);
+    $("trs").innerHTML = trinketBar();
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", () => { if (drag && drag.ghost) drag.ghost.remove(); drag = null; const t = $("trs"); if (t) t.innerHTML = trinketBar(); });
+  window.__DB = { S, act, computeScore, classify, resolve, HANDS, TR, KINDS, BOSSES, target, genShop, handsMax, rerollsMax, selRes };
   render();
 })();
