@@ -4,6 +4,7 @@ Small browser games in plain HTML/JS/canvas. Each game lives in its own folder.
 
 - `index.html` - landing page
 - `gravity-golf/` - Gravity Golf
+- `gravity-golf-hd/` - the same game rebuilt with Phaser 3 and image/sound assets (compare with the classic)
 
 ## Publish with GitHub Pages
 
