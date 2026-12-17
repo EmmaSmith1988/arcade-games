@@ -71,6 +71,8 @@
   /* picked dice: a later, more specific rule so special dice (e.g. Loaded) also get the highlight */
   .tray .die.held { transform:translateY(-15px); box-shadow:inset -3px -4px 0 rgba(0,0,0,.2), 0 0 0 3px var(--gold), 0 0 18px rgba(251,191,36,.85), 0 22px 12px rgba(0,0,0,.35); }
   .tray .die.held .lock { color:var(--gold); }
+  .tray .die.nos { opacity:.55; box-shadow:inset -3px -4px 0 rgba(0,0,0,.2), 0 0 0 3px rgba(251,191,36,.5), 0 22px 12px rgba(0,0,0,.35); }
+  .tray .die.nos .lock { opacity:1; color:#94a3b8; font-size:0; } .tray .die.nos .lock::after { content:"✖"; font-size:13px; }
   .btns { display:flex; gap:10px; } .btns .btn { flex:1; padding:14px 8px; }
   .infoline { display:flex; justify-content:center; gap:10px; font-size:13px; }
   .trinkets { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; min-height:62px; }

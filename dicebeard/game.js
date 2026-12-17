@@ -161,12 +161,13 @@
   function selRes() {
     const ids = [...S.R.held].sort((a, b) => a - b);
     if (!ids.length) return null;
-    return { ids, res: resolve(ids.map((i) => S.G.dice[i])) };
+    const res = resolve(ids.map((i) => S.G.dice[i]));
+    return { ids, res, combo: res.idx.slice().sort((a, b) => a - b).map((k) => ids[k]) };   // combo = dice that actually score
   }
   function computeScore() {
     const g = S.G, R = S.R, sr = selRes(), res = sr.res, b = baseOf(res.type);
     const events = [{ src: "hand", c: b.c, m: b.m }];
-    const sc = sr.ids.map((i, k) => ({ i, v: res.vals[k], kind: g.dice[i].kind }));
+    const sc = sr.combo.map((i) => ({ i, v: res.vals[sr.ids.indexOf(i)], kind: g.dice[i].kind }));
     for (const d of sc) {
       const ev = { src: { die: d.i }, c: pipChips(d.v) };
       if (d.kind === "frost") ev.c += 30;
@@ -249,7 +250,11 @@
     R.busy = true; paintBtns();
     const r = computeScore();
     const inSc = new Set(r.sc.map((d) => d.i));
-    document.querySelectorAll(".tray .die").forEach((e) => { e.classList.remove("held"); if (!inSc.has(+e.dataset.i)) e.classList.add("dim"); });
+    document.querySelectorAll(".tray .die").forEach((e) => {
+      const i = +e.dataset.i;
+      if (!R.held.has(i)) { e.classList.remove("held"); e.classList.add("dim"); }       // not played
+      else if (!inSc.has(i)) { e.classList.remove("held"); e.classList.add("nos"); }    // played, but not part of the combo
+    });
     $("hname").textContent = HANDS[r.type].name + (lvl(r.type) ? " · Lv " + (lvl(r.type) + 1) : "");
     let chips = 0, mult = 0;
     const cEl = $("cch"), mEl = $("cml");
@@ -454,9 +459,10 @@
   function paintPreview() {
     const R = S.R, g = S.G; if (!R || !R.rolled || R.busy) return;
     const sr = selRes();
-    if (!sr) { $("hname").textContent = "Tap dice to pick your hand"; $("cch").textContent = "0"; $("cml").textContent = "0"; return; }
+    if (!sr) { document.querySelectorAll(".tray .die.nos").forEach((e) => e.classList.remove("nos")); $("hname").textContent = "Tap dice to pick your hand"; $("cch").textContent = "0"; $("cml").textContent = "0"; return; }
     const res = sr.res, b = baseOf(res.type);
-    const pips = res.vals.reduce((s, v) => s + pipChips(v), 0);
+    const pips = res.idx.reduce((s, k) => s + pipChips(res.vals[k]), 0), inC = new Set(sr.combo);
+    document.querySelectorAll(".tray .die").forEach((e) => e.classList.toggle("nos", S.R.held.has(+e.dataset.i) && !inC.has(+e.dataset.i)));
     $("hname").textContent = HANDS[res.type].name + (lvl(res.type) ? " · Lv " + (lvl(res.type) + 1) : "");
     $("cch").textContent = b.c + pips; $("cml").textContent = b.m;
   }
@@ -477,7 +483,7 @@
       '<path d="M102 20 q48 22 0 70z" fill="#f4efe2" stroke="#b9ad8c" stroke-width="2"/><path d="M96 28 q-42 20 0 56z" fill="#e8dfc6" stroke="#b9ad8c" stroke-width="2"/><rect x="118" y="44" width="22" height="22" rx="5" fill="#fff" stroke="#1c1c2e" stroke-width="2"/><circle cx="125" cy="51" r="2.6" fill="#1c1c2e"/><circle cx="133" cy="59" r="2.6" fill="#1c1c2e"/><circle cx="129" cy="55" r="2.6" fill="#1c1c2e"/>' +
       '<path d="M102 14 l22 8 -22 8z" fill="#ef4444"/></svg>';
     return '<div class="center">' + shipArt + "<h1>Dicebeard's<br>Gambit</h1><p>Roll the bones, beat the blinds and sail through 5 ports to claim Davy Jones' treasure!</p>" +
-      '<ul class="rules"><li>Each hand: your dice roll. <b>Tap up to 5 dice to pick them</b>. Reroll the others, or score the ones you picked.</li><li>The combo your picked dice make sets your <b style="color:#7dd3fc">Chips</b> × <b style="color:#fca5a5">Mult</b>, and every picked die adds its pips as chips!</li><li>Trinkets trigger from left to right. Drag them to change the order.</li>' +
+      '<ul class="rules"><li>Each hand: your dice roll. <b>Tap up to 5 dice to pick them</b>. Reroll the others, or score the ones you picked.</li><li>The combo your picked dice make sets your <b style="color:#7dd3fc">Chips</b> × <b style="color:#fca5a5">Mult</b>. Dice in the combo add their pips as chips. Picked dice outside the combo are played but score nothing.</li><li>Trinkets trigger from left to right. Drag them to change the order.</li>' +
       "<li>Beat the target score before you run out of hands.</li><li>Spend gold on trinkets, special dice and Sea Charts that level up your hands.</li></ul>" +
       (S.best ? "<p>Best: reached port " + S.best + "</p>" : "") +
       '<button class="btn" data-act="start">Set sail! ⛵</button></div>';
