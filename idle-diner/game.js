@@ -48,7 +48,9 @@
   function save() { G.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* ignore */ } }
 
   // ------------------------------------------------------------ maths
-  const mult = (i) => { let m = 1; for (const ms of MILES) if (G.st[i].lvl >= ms) m *= 2; return G.st[i].chef ? m * CHEF_MULT : m; };
+  const levelMult = (i) => { let m = 1; for (const ms of MILES) if (G.st[i].lvl >= ms) m *= 2; return m; };
+  const mult = (i) => levelMult(i) * (G.st[i].chef ? CHEF_MULT : 1);
+  const timeStr = (s) => (s < 60 ? s + "s" : (s / 60).toFixed(s % 60 ? 1 : 0) + " min");
   const globalMult = () => (1 + STAR_BONUS * G.stars) * (Date.now() < G.boostEnd ? 2 : 1);
   const stIps = (i) => G.st[i].lvl * DEFS[i].rev * mult(i) / DEFS[i].time;
   const ips = () => { let t = 0; for (let i = 0; i < DEFS.length; i++) t += stIps(i); return t * globalMult(); };
@@ -69,8 +71,10 @@
     const n = buyCount(i), c = costFor(i, n);
     if (G.cash < c) return;
     const wasHidden = i + 1 < DEFS.length && G.st[i].lvl === 0;
+    const before = levelMult(i);
     G.cash -= c; G.st[i].lvl += n;
-    if (wasHidden) toast("New station unlocked: " + DEFS[i + 1].name + " " + DEFS[i + 1].art);
+    if (levelMult(i) > before) toast("🟣 Milestone! " + DEFS[i].name + " income is now ×" + levelMult(i) + " from levels alone");
+    else if (wasHidden) toast("New station unlocked: " + DEFS[i + 1].name + " " + DEFS[i + 1].art);
     save(); refresh();
   }
   function hireChef(i) {
@@ -101,10 +105,11 @@
 
   function build() {
     $("list").innerHTML = DEFS.map((d, i) =>
-      '<div class="st" id="st' + i + '"><div class="icon">' + d.art + '</div><div class="mid"><div class="top2"><b>' + d.name +
-      '</b><span class="lv" id="lv' + i + '"></span></div><div class="bar"><i id="bar' + i + '"></i></div><div class="bar ms"><i id="ms' + i + '"></i></div>' +
-      '<div class="info"><span id="ips' + i + '"></span><span id="mt' + i + '"></span><button class="chef" id="chef' + i + '" data-act="chef" data-i="' + i + '"></button></div></div>' +
-      '<button class="buy" id="buy' + i + '" data-act="buy" data-i="' + i + '"></button></div>').join("");
+      '<div class="st" id="st' + i + '"><div class="main"><div class="icon">' + d.art + '</div><div class="mid"><div class="top2"><b>' + d.name +
+      '</b><span class="lv" id="lv' + i + '"></span></div><div class="bar"><i id="bar' + i + '"></i></div><div class="earn" id="earn' + i + '"></div>' +
+      '<div class="mulrow" id="mul' + i + '"></div></div><button class="buy" id="buy' + i + '" data-act="buy" data-i="' + i + '"></button></div>' +
+      '<div class="msrow"><div class="mstxt" id="mt' + i + '"></div><div class="bar ms"><i id="ms' + i + '"></i></div></div>' +
+      '<div class="chefrow" id="chefrow' + i + '"><div class="ctext" id="ctext' + i + '"></div><button class="chef" id="chef' + i + '" data-act="chef" data-i="' + i + '"></button></div></div>').join("");
   }
 
   function refresh() {
@@ -113,29 +118,50 @@
     $("stars").textContent = G.stars;
     const left = G.boostEnd - Date.now();
     $("boost").textContent = left > 0 ? "⚡×2 " + Math.ceil(left / 1000) + "s" : "";
+    const gm = globalMult();
     for (let i = 0; i < DEFS.length; i++) {
-      const el = $("st" + i), s = G.st[i];
+      const el = $("st" + i), s = G.st[i], d = DEFS[i];
       el.classList.toggle("hide", !visible(i));
       if (!visible(i)) continue;
       el.classList.toggle("locked", s.lvl === 0);
       const n = buyCount(i), c = costFor(i, n);
-      $("lv" + i).textContent = s.lvl > 0 ? "Lv " + s.lvl : "Locked";
-      $("ips" + i).textContent = s.lvl > 0 ? "$" + fmt(stIps(i) * globalMult()) + "/s" : "$" + fmt(DEFS[i].rev / DEFS[i].time) + "/s per level";
+      $("lv" + i).textContent = s.lvl > 0 ? "Level " + s.lvl : "Not open yet";
+      if (s.lvl > 0) {
+        $("earn" + i).innerHTML = "Earns <b>$" + fmt(d.rev * s.lvl * mult(i) * gm) + "</b> every " + timeStr(d.time) + " &middot; $" + fmt(stIps(i) * gm) + "/s";
+      } else {
+        $("earn" + i).innerHTML = "Open it to earn <b>$" + fmt(d.rev) + "</b> every " + timeStr(d.time) + " for each level";
+      }
+      const chips = [];
+      const lm = levelMult(i);
+      if (lm > 1) chips.push('<span class="mchip p">🟣 Milestones ×' + lm + "</span>");
+      if (s.chef) chips.push('<span class="mchip g">👨‍🍳 Chef ×' + CHEF_MULT + "</span>");
+      if (G.stars > 0) chips.push('<span class="mchip y">🌟 Branches ×' + (1 + STAR_BONUS * G.stars).toFixed(2) + "</span>");
+      if (Date.now() < G.boostEnd) chips.push('<span class="mchip o">⚡ VIP ×2</span>');
+      $("mul" + i).innerHTML = chips.length ? chips.join("") : '<span class="mchip">No bonuses yet</span>';
       const nextMs = MILES.find((m) => m > s.lvl), prevMs = MILES.filter((m) => m <= s.lvl).pop() || 0;
-      $("mt" + i).textContent = nextMs ? "Next ×2 at Lv " + nextMs : "Max milestones";
+      $("mt" + i).innerHTML = nextMs ? "🟣 <b>Bonus at Level " + nextMs + "</b>: this station's income ×2 &nbsp;(" + s.lvl + "/" + nextMs + ")" : "🟣 All milestone bonuses unlocked!";
       $("ms" + i).style.width = nextMs ? ((s.lvl - prevMs) / (nextMs - prevMs)) * 100 + "%" : "100%";
       const b = $("buy" + i);
-      b.innerHTML = (s.lvl === 0 ? "Open" : "Buy ×" + n) + "<br>$" + fmt(c);
+      b.innerHTML = (s.lvl === 0 ? "Open" : "Buy +" + n + (n > 1 ? " levels" : " level")) + "<br>$" + fmt(c);
       b.disabled = G.cash < c;
-      const ch = $("chef" + i);
-      ch.style.display = s.lvl > 0 ? "" : "none";
-      ch.className = "chef" + (s.chef ? " done" : "");
-      ch.textContent = s.chef ? "👨‍🍳 Chef ×" + CHEF_MULT : "👨‍🍳 Hire $" + fmt(chefCost(i));
-      ch.disabled = s.chef || G.cash < chefCost(i);
+      const row = $("chefrow" + i), ch = $("chef" + i), ct = $("ctext" + i);
+      row.style.display = s.lvl > 0 ? "" : "none";
+      row.className = "chefrow" + (s.chef ? " done" : "");
+      if (s.chef) {
+        ct.innerHTML = "👨‍🍳 <b>Chef hired</b> – this station earns ×" + CHEF_MULT + " income";
+        ch.style.display = "none";
+      } else {
+        const extra = stIps(i) * gm * (CHEF_MULT - 1);
+        ct.innerHTML = "👨‍🍳 <b>Hire a Chef</b>: income of this station ×" + CHEF_MULT + " for good <span class=\"gain\">(+$" + fmt(extra) + "/s)</span>";
+        ch.style.display = "";
+        ch.textContent = "Hire $" + fmt(chefCost(i));
+        ch.disabled = G.cash < chefCost(i);
+      }
     }
     const p = pending();
     $("branchInfo").textContent = p >= 1 ? "Open a branch now for +" + p + " ⭐" : "Earn $10M this run to open your first branch (this run: $" + fmt(G.run) + ")";
     $("branchBtn").disabled = p < 1;
+    $("stats").textContent = "This run: $" + fmt(G.run) + " · All time: $" + fmt(G.total);
     document.querySelectorAll(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.m === G.mode));
   }
 
@@ -215,6 +241,7 @@
     requestAnimationFrame(frame);
   }
 
+  function toggleHelp() { $("help").classList.toggle("show"); }
   // ------------------------------------------------------------ input
   $("app").addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
@@ -225,6 +252,7 @@
     else if (a === "mode") { G.mode = el.dataset.m; refresh(); }
     else if (a === "branch") branch();
     else if (a === "reset") resetAll();
+    else if (a === "help") toggleHelp();
   });
   $("scene").addEventListener("click", (e) => {
     if (e.target !== $("scene") && !(e.target.classList && e.target.classList.contains("counter"))) return;
@@ -241,6 +269,9 @@
     if (gain > 0) { earn(gain); setTimeout(() => toast("Welcome back! Your diner earned $" + fmt(gain) + " while you were away.", 5000), 400); }
   }
   build(); refresh();
+  let seen = true;
+  try { seen = !!localStorage.getItem(KEY + "-help"); localStorage.setItem(KEY + "-help", "1"); } catch (e) { /* ignore */ }
+  if (!seen) toggleHelp();
   window.__ID = { get G() { return G; }, DEFS, tick, buy, hireChef, ips, costFor, buyCount, chefCost, pending, earn, branch, refresh, visible };
   requestAnimationFrame(frame);
 })();
