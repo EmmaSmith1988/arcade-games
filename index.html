@@ -41,9 +41,9 @@
 
   .tile { position:relative; overflow:hidden; border-radius:18px; text-decoration:none; color:inherit;
     background:var(--panel); border:2px solid transparent; transition:transform .18s, box-shadow .18s, border-color .18s;
-    animation:pop .4s both; }
+    animation:pop .4s backwards; }
   @keyframes pop { from { opacity:0; transform:scale(.9) translateY(10px); } to { opacity:1; transform:none; } }
-  a.tile:hover { transform:scale(1.05) rotate(-.6deg); z-index:2; border-color:var(--cyan);
+  a.tile:hover, .tile.soon:hover { transform:scale(1.3); z-index:5; border-color:var(--cyan);
     box-shadow:0 0 0 2px rgba(34,211,238,.25), 0 12px 34px rgba(34,211,238,.25); }
   .tile .art { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-size:64px; transition:transform .35s; }
@@ -58,14 +58,15 @@
   .badge.soon { background:#3a3566; box-shadow:none; }
   .progress { position:absolute; top:10px; right:10px; font-size:.7rem; font-weight:700; padding:3px 9px;
     border-radius:999px; background:rgba(0,0,0,.55); }
-  .tile.soon { opacity:.55; cursor:default; }
+  .tile.soon { opacity:.7; cursor:default; }
   .tile.soon .art { filter:grayscale(.7); }
-  .tile.feat { grid-column:span 2; grid-row:span 2; }
-  .tile.feat .art { font-size:110px; }
-  .tile.feat .label { padding:60px 18px 16px; }
-  .tile.feat .label b { font-size:1.5rem; margin-bottom:4px; }
-  .tile.feat .label small { font-size:.9rem; display:block; margin-bottom:10px; }
-  .play { display:inline-block; font-weight:800; padding:8px 20px; border-radius:999px; font-size:.95rem;
+  .tile .info { position:absolute; inset:0; padding:46px 14px 52px; background:rgba(8,6,20,.74); backdrop-filter:blur(2px); opacity:0; transition:opacity .25s; overflow:hidden; pointer-events:none;
+    -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent); mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent); }
+  .tile .info p { margin:0; font-size:.82rem; line-height:1.5; text-align:center; animation:scrolltxt 9s linear infinite; animation-play-state:paused; }
+  @keyframes scrolltxt { from { transform:translateY(120px); } to { transform:translateY(-100%); } }
+  .tile:hover .info { opacity:1; } .tile:hover .info p { animation-play-state:running; }
+  .tile:hover .label { opacity:0; }
+  .play { display:none; font-weight:800; padding:8px 20px; border-radius:999px; font-size:.95rem;
     background:linear-gradient(90deg,var(--pink),var(--purple)); }
   .empty { grid-column:1/-1; text-align:center; opacity:.6; padding:40px 0; }
 
@@ -86,6 +87,7 @@
 
 <script>
 // ---- To add a game: add an object here. Set href to its folder when it's ready. ----
+const DESC = {"gravity-golf": "Mini golf in space! Drag back and let go to sling your ball. Planets pull it off course, so bend your shot around them and drop it in the hole in as few strokes as you can. 5 cosmic levels.", "beat-dodger": "Coming soon: a rhythm-arcade game where you dodge obstacles in time with the beat.", "tiny-roguelike": "A card-battler climb up the spire. Choose a Knight, Rogue or Mage, build a deck of Basic, Rare and Ultra Rare cards, pick your path, and beat the Spire Lord. Hover enemies to see their next move.", "code-heist": "Coming soon: crack a series of hacking puzzles to pull off the ultimate digital heist.", "idle-diner": "An idle restaurant tycoon. Open stations, hire chefs, tap customers for tips and expand to new countries, each with its own look. It keeps earning while you are away.", "idle-compiler": "Coming soon: an idle game about writing code, shipping features and growing a tiny software empire."};
 const games = [
   { id:"gravity-golf", title:"Gravity Golf", tag:"Puzzle", tagline:"Sling your ball round planets and into the hole. 5 levels of cosmic mini golf.",
     href:"gravity-golf/", feat:true, art:"golf", levels:5 },
@@ -138,8 +140,8 @@ function render() {
     const prog = g.levels && done ? `<span class="progress">${done}/${g.levels} holes</span>` : "";
     const badge = soon ? '<span class="badge soon">SOON</span>' : g.isNew ? '<span class="badge">NEW</span>' : "";
     const inner = `<div class="art">${art}</div>${badge}${prog}
-      <div class="label"><b>${g.title}</b><small>${g.tag}</small>${g.feat && !soon ? `<small>${g.tagline}</small><span class="play">&#9654; Play now</span>` : ""}</div>`;
-    const cls = "tile" + (g.feat && !soon ? " feat" : "") + (soon ? " soon" : "");
+      <div class="label"><b>${g.title}</b><small>${g.tag}</small></div><div class="info"><p>${DESC[g.id] || ""}</p></div>`;
+    const cls = "tile" + (soon ? " soon" : "");
     const style = `style="animation-delay:${i * 50}ms"`;
     return soon ? `<div class="${cls}" ${style}>${inner}</div>` : `<a class="${cls}" ${style} href="${g.href}">${inner}</a>`;
   }).join("");
