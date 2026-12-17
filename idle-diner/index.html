@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Idle Diner</title>
 <style>
-  :root { --bg:#150d1f; --panel:#231733; --orange:#fb923c; --red:#ef4444; --gold:#fbbf24; --green:#34d399; --purple:#a78bfa; --text:#fdf4ea; }
+  :root { --bg:#150d1f; --panel:#231733; --orange:#fb923c; --accl:#fdba74; --accd:#b45309; --glow1:rgba(251,146,60,.22); --glow2:rgba(167,139,250,.18); --sky:#3b2457; --fl1:#5b3a2a; --fl2:#4a2e22; --red:#ef4444; --gold:#fbbf24; --green:#34d399; --purple:#a78bfa; --text:#fdf4ea; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
-  html, body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  html, body { margin:0; background:var(--bg); transition:background .8s; color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
   body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-    background:radial-gradient(600px 400px at 100% 0%, rgba(251,146,60,.22), transparent 70%), radial-gradient(500px 400px at 0% 100%, rgba(167,139,250,.18), transparent 70%); }
+    background:radial-gradient(600px 400px at 100% 0%, var(--glow1), transparent 70%), radial-gradient(500px 400px at 0% 100%, var(--glow2), transparent 70%); }
   #app { max-width:620px; margin:0 auto; padding:0 10px 40px; }
-  .top { position:sticky; top:0; z-index:10; padding:36px 4px 8px; background:rgba(21,13,31,.92); backdrop-filter:blur(8px); text-align:center; border-bottom:1px solid rgba(255,255,255,.07); }
+  .top { position:sticky; top:0; z-index:10; padding:36px 4px 8px; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(8px); text-align:center; border-bottom:1px solid rgba(255,255,255,.07); }
+  .country { font-size:12px; font-weight:800; color:var(--orange); }
   .back { position:absolute; left:6px; top:12px; color:#22d3ee; text-decoration:none; font-size:13px; }
   .helpbtn { position:absolute; right:6px; top:6px; font:inherit; font-size:13px; font-weight:700; color:#fff; background:var(--panel); border:1px solid rgba(255,255,255,.2); border-radius:999px; padding:6px 12px; cursor:pointer; }
   .cash { font-size:34px; font-weight:900; color:var(--gold); text-shadow:0 0 18px rgba(251,191,36,.35); }
@@ -19,8 +20,13 @@
   #boost { color:var(--orange); font-weight:800; }
 
   #scene { position:relative; height:112px; margin:10px 0; border-radius:16px; overflow:hidden; cursor:pointer;
-    background:linear-gradient(180deg,#3b2457 0%,#3b2457 62%,#5b3a2a 62%,#4a2e22 100%); border:2px solid rgba(255,255,255,.08); }
+    background:linear-gradient(180deg,var(--sky) 0%,var(--sky) 62%,var(--fl1) 62%,var(--fl2) 100%); border:2px solid rgba(255,255,255,.08); }
   #scene .counter { position:absolute; right:8px; bottom:14px; font-size:48px; }
+  #scene .sky { position:absolute; left:10px; right:70px; top:22px; font-size:30px; letter-spacing:14px; opacity:.35; white-space:nowrap; overflow:hidden; pointer-events:none; }
+  #scene.closed .sky { opacity:0; }
+  #scene.closed .counter { filter:grayscale(1) brightness(.55); }
+  #scene.closed .hintline { opacity:1; top:38px; font-size:14px; font-weight:800; color:var(--gold); animation:blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity:.45; } }
   #scene .hintline { position:absolute; left:0; right:0; top:8px; text-align:center; font-size:12px; opacity:.55; pointer-events:none; }
   .cust { position:absolute; left:-50px; font-size:36px; background:none; border:0; padding:0; cursor:pointer; line-height:1;
     animation:walk linear forwards; filter:drop-shadow(0 3px 2px rgba(0,0,0,.4)); }
@@ -52,8 +58,10 @@
   .msrow { margin-top:8px; padding:7px 10px; border-radius:10px; background:rgba(167,139,250,.08); border:1px solid rgba(167,139,250,.25); }
   .mstxt { font-size:13px; }
   .buy { flex:none; width:104px; min-height:64px; border-radius:12px; border:0; font:inherit; font-weight:800; font-size:14px; line-height:1.25; color:#1b0e00;
-    background:linear-gradient(180deg,#fdba74,var(--orange)); cursor:pointer; box-shadow:0 3px 0 #b45309; padding:6px 4px; }
-  .buy:active { transform:translateY(2px); box-shadow:0 1px 0 #b45309; }
+    background:linear-gradient(180deg,var(--accl),var(--orange)); cursor:pointer; box-shadow:0 3px 0 var(--accd); padding:6px 4px; }
+  .buy.pulse { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { transform:scale(1.07); box-shadow:0 0 0 6px rgba(255,255,255,.12), 0 3px 0 var(--accd); } }
+  .buy:active { transform:translateY(2px); box-shadow:0 1px 0 var(--accd); }
   .buy:disabled { background:#3b3050; color:#8a7fa0; box-shadow:0 3px 0 #2a2140; cursor:default; }
   .chefrow { display:flex; align-items:center; gap:10px; margin-top:8px; padding:9px 10px; border-radius:12px; background:rgba(251,191,36,.09); border:1px solid rgba(251,191,36,.4); }
   .chefrow.done { background:rgba(52,211,153,.1); border-color:rgba(52,211,153,.45); }
@@ -64,16 +72,25 @@
   .chef:active { transform:translateY(2px); box-shadow:0 1px 0 #b45309; }
   .chef:disabled { background:#3b3050; color:#8a7fa0; box-shadow:0 3px 0 #2a2140; cursor:default; }
 
-  .branch { margin-top:16px; padding:14px; border-radius:16px; background:linear-gradient(135deg,#2d1b4e,#3b1f3f); text-align:center; font-size:14px; }
-  .branch .btn { margin-top:8px; background:linear-gradient(90deg,var(--purple),#f472b6); font-weight:800; }
-  .branch .btn:disabled { opacity:.45; cursor:default; }
+  .world { margin-top:16px; padding:14px; border-radius:16px; background:linear-gradient(135deg,var(--panel),color-mix(in srgb, var(--orange) 22%, var(--panel))); text-align:center; font-size:14px; }
+  .world .btn { margin-top:8px; background:linear-gradient(90deg,var(--accd),var(--orange)); font-weight:800; }
+  .world .btn:disabled { opacity:.45; cursor:default; }
   .statsline { text-align:center; font-size:12px; opacity:.55; margin-top:12px; }
   .help { position:fixed; inset:0; z-index:60; background:rgba(10,6,18,.96); overflow:auto; padding:18px; display:none; }
   .help.show { display:block; }
   .hin { max-width:560px; margin:0 auto; } .hin h2 { margin:6px 0 14px; font-size:24px; }
   .hrow { display:flex; gap:12px; margin:12px 0; font-size:15px; line-height:1.45; } .hrow > span { font-size:30px; flex:none; width:40px; text-align:center; } .hrow b { color:var(--gold); }
   .reset { display:block; margin:18px auto 0; font-size:12px; opacity:.4; background:none; border:0; color:var(--text); text-decoration:underline; cursor:pointer; }
-  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px); background:#2d1b4e; border:1px solid var(--purple);
+  #modal { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; background:rgba(8,4,14,.8); padding:18px; }
+  #modal.show { display:flex; }
+  .mbox { width:100%; max-width:380px; background:var(--panel); border:2px solid var(--orange); border-radius:20px; padding:20px; text-align:center; box-shadow:0 0 40px var(--glow1); animation:pop .25s; }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } }
+  .mflag { font-size:64px; line-height:1; } .mbox h3 { margin:8px 0 6px; font-size:22px; } .mbox p { margin:6px 0; font-size:14px; line-height:1.45; opacity:.92; }
+  .mbox .big { color:var(--gold); font-weight:900; }
+  .mbtns { display:flex; gap:10px; margin-top:16px; } .mbtns button { flex:1; font:inherit; font-weight:800; border:0; border-radius:12px; padding:12px; cursor:pointer; color:#fff; background:#3b3050; }
+  .mbtns button.go { background:linear-gradient(180deg,var(--accl),var(--orange)); color:#1b0e00; box-shadow:0 3px 0 var(--accd); }
+  .mbtns button.danger { background:#dc2626; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px); background:var(--panel); border:1px solid var(--orange);
     padding:10px 16px; border-radius:14px; font-size:14px; max-width:90%; text-align:center; transition:transform .3s; z-index:50; pointer-events:none; }
   #toast.show { transform:translateX(-50%) translateY(0); }
 </style>
@@ -84,19 +101,20 @@
     <a class="back" href="../">&larr; Arcade</a>
     <button class="helpbtn" data-act="help">&#10067; How to play</button>
     <div class="cash">$<span id="cash">0</span></div>
-    <div class="sub">+$<span id="ips">0</span>/s &middot; &#11088; <span id="stars">0</span> <span id="boost"></span></div>
+    <div class="sub">+$<span id="ips">0</span>/s &middot; &#128706; <span id="stars">0</span> <span id="boost"></span></div>
+    <div class="country" id="country"></div>
   </header>
-  <div id="scene"><div class="hintline">Tap the customers for tips. Catch the VIP for a bonus!</div><div class="counter">&#127978;</div></div>
+  <div id="scene" class="closed"><div class="sky" id="sky"></div><div class="hintline" id="hint"></div><div class="counter" id="counter">&#127978;</div></div>
   <div class="modes">Levels per tap:
     <button data-act="mode" data-m="1">&times;1</button>
     <button data-act="mode" data-m="10">&times;10</button>
     <button data-act="mode" data-m="max">Max</button>
   </div>
   <div id="list"></div>
-  <section class="branch">
-    <div>&#127775; <b>Branches</b>: each star gives <b>+15%</b> income for ever.</div>
-    <div id="branchInfo" style="opacity:.8;margin-top:4px"></div>
-    <button class="btn" id="branchBtn" data-act="branch">Open a new branch</button>
+  <section class="world">
+    <div>&#127757; <b>World Tour</b>: open a restaurant in a new country. Each &#128706; stamp gives <b>+15%</b> income for ever.</div>
+    <div id="worldInfo" style="opacity:.8;margin-top:4px"></div>
+    <button class="btn" id="worldBtn" data-act="world">Go international</button>
   </section>
   <div id="stats" class="statsline"></div>
   <button class="reset" data-act="reset">Reset all progress</button>
@@ -106,13 +124,14 @@
     <div class="hrow"><span>🍔</span><div><b>Stations</b><br>Each station earns cash on its own. Watch its green bar: every time it fills, you get paid. Open a station to unlock the next one.</div></div>
     <div class="hrow"><span>⬆️</span><div><b>Levels</b><br>Buying levels makes a station earn more. "Levels per tap" lets you buy 1, 10 or as many as you can afford at once.</div></div>
     <div class="hrow"><span>🟣</span><div><b>Milestones</b><br>When a station reaches Level 10, 25, 50, 100, 200, 300, 400 and 500, its income <b>doubles (×2)</b>. The purple bar shows how close you are.</div></div>
-    <div class="hrow"><span>👨‍🍳</span><div><b>Chef</b><br>A one-time hire for a single station. It <b>triples (×3)</b> that station's income for the rest of the branch. The card shows how much extra $/s you get.</div></div>
+    <div class="hrow"><span>👨‍🍳</span><div><b>Chef</b><br>A one-time hire for a single station. It <b>triples (×3)</b> that station's income for the rest of this country. The card shows how much extra $/s you get.</div></div>
     <div class="hrow"><span>🧑</span><div><b>Customers</b><br>Tap customers walking through the diner for a tip (about 6 seconds of your income). Tap the golden VIP 🤵 for <b>×2 income for 30 seconds</b>. Tapping the floor gives small tips too.</div></div>
-    <div class="hrow"><span>🌟</span><div><b>Branches</b><br>After earning $10M in one run you can open a new branch. You restart from zero but get ⭐ stars: each star is <b>+15% income</b> on everything, forever.</div></div>
+    <div class="hrow"><span>🌍</span><div><b>World Tour</b><br>After earning $10M in one run you can open a restaurant in a brand new country (Italy, Japan, Mexico...). You start again with an empty street, but get 🛂 passport stamps: each stamp is <b>+15% income</b> on everything, forever. Every country has its own look!</div></div>
     <div class="hrow"><span>💤</span><div><b>Offline earnings</b><br>Your diner keeps earning while you're away, for up to 8 hours.</div></div>
     <button class="btn" data-act="help" style="width:100%;margin-top:14px;padding:12px;background:linear-gradient(180deg,#fdba74,#fb923c);color:#2a1200;font-weight:800">Got it, let's cook!</button>
   </div></div>
 </div>
+<div id="modal"><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 <script src="game.js"></script>
 </body>
