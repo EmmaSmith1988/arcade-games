@@ -1,4 +1,4 @@
-# Gravity Golf HD - credits
+# Gravity Golf - credits
 
 - Engine: [Phaser 3](https://phaser.io) (MIT licence), bundled in `lib/phaser.min.js`.
 - Font: Fredoka (SIL Open Font Licence), via Fontsource, bundled in `fonts/`.
