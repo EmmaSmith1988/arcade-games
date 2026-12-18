@@ -66,7 +66,9 @@
 
     txt(x, y, s, size, color, extra) {
       return this.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: Math.max(11, Math.round(size * 0.78)) + "px", fontStyle: "normal", color: color || "#ffffff",
-        stroke: "#0b0a24", strokeThickness: Math.max(2, size / 6) }, extra || {})).setResolution(ZOOM * 1.5);
+        stroke: "#0b0a24", strokeThickness: Math.max(2, size / 6) }, extra || {}))
+        // sharper text on WebGL; the canvas fallback renderer draws resolution-scaled text at the wrong size, so skip it there
+        .setResolution(this.game.renderer.type === Phaser.WEBGL ? ZOOM * 1.5 : 1);
     }
 
     create() {
