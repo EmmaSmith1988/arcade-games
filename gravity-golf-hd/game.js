@@ -192,13 +192,6 @@
       this.portal = this.add.image(hx, hy, "portal").setScale((HOLE_R * 2 * 2.2) / 128);
       this.tweens.add({ targets: this.portal, angle: -360, duration: 4000, repeat: -1 });
       this.tweens.add({ targets: this.portalGlow, scale: 0.5, alpha: 0.5, duration: 1100, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
-      // pull zone: purple ripples flowing into the portal show how close is "close enough"
-      this.time.addEvent({ delay: 1100, loop: true, callback: () => {
-        if (this.won) return;
-        const rp = this.add.image(hx, hy, "ripple").setTint(0xb38bff).setAlpha(0).setScale((HOLE_PULL_R * 2) / 120).setBlendMode("ADD");
-        this.tweens.add({ targets: rp, scale: (HOLE_R * 2) / 120, duration: 1600, ease: "Quad.easeIn",
-          onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.3), onComplete: () => rp.destroy() });
-      } });
       this.flag = this.add.sprite(hx + HOLE_R - 3, hy - 4, "flag").setOrigin(8 / 64, 94 / 96).setScale(0.5).play("wave");
 
       // --- particles
