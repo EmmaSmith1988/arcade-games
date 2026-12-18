@@ -8,12 +8,47 @@
 <style>
   @font-face { font-family: "Michroma"; src: url("fonts/michroma-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: block; }
   html, body { margin: 0; height: 100%; background: #06071a; overflow: hidden; }
-  #game { position: fixed; inset: 0; touch-action: none; }
+  #game { position: fixed; touch-action: none; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }   /* stay clear of the notch */
+  #rotate { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 30px;
+    background: rgba(6,7,26,.94); color: #e8ebff; font-family: Michroma, system-ui, sans-serif; text-align: center; cursor: pointer; animation: fadein .3s; }
+  #rotate.show { display: flex; }
+  #rotate svg { width: 190px; height: 190px; overflow: visible; }
+  #rotate .ph { transform-origin: 95px 95px; animation: turn 2.6s ease-in-out infinite; }
+  #rotate .arr { animation: arrow 2.6s ease-in-out infinite; }
+  @keyframes turn { 0%, 15% { transform: rotate(0deg); } 45%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  @keyframes arrow { 0%, 15% { opacity: 1; } 35%, 85% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes fadein { from { opacity: 0; } }
+  #rotate h2 { margin: 0; font-size: 19px; font-weight: 400; letter-spacing: 1px; color: #fff; }
+  #rotate p { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; opacity: .7; }
   canvas { display: block; }
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="rotate" role="dialog" aria-label="Turn your phone sideways">
+  <svg viewBox="0 0 190 190" aria-hidden="true">
+    <g class="ph"><rect x="62" y="22" width="66" height="146" rx="14" fill="none" stroke="#fff" stroke-width="6"/><rect x="83" y="32" width="24" height="5" rx="2.5" fill="#fff"/><circle cx="95" cy="156" r="4" fill="#fff"/></g>
+    <path class="arr" d="M146 46 Q176 70 170 112" fill="none" stroke="#8be9fd" stroke-width="7" stroke-linecap="round"/><path class="arr" d="M158 104 L170 122 L182 102" fill="none" stroke="#8be9fd" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h2>TURN YOUR PHONE SIDEWAYS</h2>
+  <p>Gravity Golf plays best in landscape.<br>Tap anywhere to continue anyway.</p>
+</div>
+<script>
+  // shown once when the game loads on a phone held upright; goes away when it's rotated or tapped
+  (function () {
+    var el = document.getElementById("rotate");
+    var portrait = function () { return window.innerHeight > window.innerWidth; };
+    var touch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+    if (!(touch && portrait())) return;
+    el.classList.add("show");
+    var hide = function () { el.classList.remove("show"); window.removeEventListener("resize", check); window.removeEventListener("orientationchange", check); };
+    var check = function () { setTimeout(function () { if (!portrait()) hide(); }, 120); };
+    el.addEventListener("click", hide);
+    el.addEventListener("touchend", function (e) { e.preventDefault(); hide(); });
+    window.addEventListener("resize", check);
+    window.addEventListener("orientationchange", check);
+  })();
+</script>
 <script src="lib/phaser.min.js"></script>
 <script src="physics.js"></script>
 <script src="levels.js"></script>

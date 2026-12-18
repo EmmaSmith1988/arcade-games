@@ -13,6 +13,21 @@
   const FONT = "Michroma, system-ui, sans-serif";
   const OVERLAY = 1000;    // depth of the level-complete panel and level picker: above everything in the level
 
+  // ---------------------------------------------------------------- screen layout
+  // The view grows to match the screen's shape so the game always fills it. On wide landscape phones the
+  // HUD moves into side columns so the course can use the full screen height.
+  const SIDE_MIN = 120;
+  const VIEW = { w: W, h: H + HUD, mode: "top", cx: W / 2, cy: (H - HUD) / 2 };
+  function computeView() {
+    const el = document.getElementById("game");
+    const vw = (el && el.clientWidth) || window.innerWidth, vh = (el && el.clientHeight) || window.innerHeight, a = vw / Math.max(1, vh);
+    if (a >= (W + SIDE_MIN * 2) / (H + 20)) Object.assign(VIEW, { mode: "side", h: H + 20, w: Math.min(1500, (H + 20) * a), cx: W / 2, cy: H / 2 });
+    else if (a >= W / (H + HUD)) Object.assign(VIEW, { mode: "top", h: H + HUD, w: (H + HUD) * a, cx: W / 2, cy: (H - HUD) / 2 });
+    else Object.assign(VIEW, { mode: "top", w: W, h: Math.min(1600, W / a), cx: W / 2, cy: (H - HUD) / 2 });
+    VIEW.w = Math.round(VIEW.w); VIEW.h = Math.round(VIEW.h);
+    return VIEW;
+  }
+
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
@@ -76,12 +91,12 @@
       const L = this.L = levels[this.levelIdx];
       this.levelsOpen = false; this.bannerText = null; this.hintK = null;   // the scene object is reused between levels
       const cam = this.cameras.main;
-      cam.setZoom(ZOOM).centerOn(W / 2, (H - HUD) / 2);
+      cam.setZoom(ZOOM).centerOn(VIEW.cx, VIEW.cy);
       cam.fadeIn(350, 6, 7, 26);
 
       // --- background: painted nebula + twinkling stars + the odd shooting star
       const sector = SECTORS[L.sector];
-      this.add.image(W / 2, (H - HUD) / 2, sector.bg).setDisplaySize(W, H + HUD);
+      this.bgImg = this.add.image(W / 2, (H - HUD) / 2, sector.bg).setDisplaySize(W, H + HUD);
       for (let i = 0; i < 40; i++) {
         const s = this.add.image(Phaser.Math.Between(0, W), Phaser.Math.Between(-HUD, H), "sparkle")
           .setScale(Phaser.Math.FloatBetween(0.12, 0.3)).setAlpha(0.2).setBlendMode("ADD");
@@ -163,10 +178,11 @@
       this.trail.startFollow(this.ball);
 
       // --- HUD
-      this.add.rectangle(W / 2, -HUD / 2, W, HUD, 0x070620, 0.55);
-      this.add.rectangle(W / 2, -1, W, 2, 0x8be9fd, 0.25);
-      const back = this.txt(14, -HUD / 2, "‹ Arcade", 17, "#8be9fd").setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
-      this.button(170, -HUD / 2, "Levels", "btn2", 0.36, () => this.showLevels());
+      this.hudBg = this.add.rectangle(W / 2, -HUD / 2, W, HUD, 0x070620, 0.55);
+      this.hudBg2 = this.add.rectangle(0, 0, 10, 10, 0x070620, 0.55).setVisible(false);
+      this.hudLine = this.add.rectangle(W / 2, -1, W, 2, 0x8be9fd, 0.25);
+      const back = this.backTxt = this.txt(14, -HUD / 2, "‹ Arcade", 17, "#8be9fd").setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+      this.levelsBtn = this.button(170, -HUD / 2, "Levels", "btn2", 0.36, () => this.showLevels());
       back.on("pointerdown", () => { window.location.href = "../index.html"; });
       this.lvlText = this.txt(W / 2, -HUD / 2 - 10, "", 20, "#ffffff").setOrigin(0.5);
       this.shotText = this.txt(W / 2, -HUD / 2 + 13, "", 14, "#c9cdf5").setOrigin(0.5);
@@ -175,7 +191,8 @@
       this.hintBtn = this.button(W - 232, -HUD / 2, "Hint", "btn", 0.36, () => this.showHint());
       this.hintLayer = this.add.container(0, 0);
       this.hint = null; this.onTarget = false;
-      this.button(W - 62, -HUD / 2, "Restart", "btn2", 0.36, () => this.scene.restart({ level: this.levelIdx }));
+      this.restartBtn = this.button(W - 62, -HUD / 2, "Restart", "btn2", 0.36, () => this.scene.restart({ level: this.levelIdx }));
+      this.layoutHud();
 
       // --- sound
       this.sound.mute = !!store.get("gghd-mute");
@@ -199,6 +216,33 @@
       this.input.on("pointermove", (p) => { if (this.aim) { this.aim.cx = p.worldX; this.aim.cy = p.worldY; } });
       this.input.on("pointerup", () => this.release());
       this.input.on("gameout", () => this.release());
+    }
+
+    // positions the HUD for the current screen shape (top strip, or two side columns on wide landscape phones)
+    layoutHud() {
+      const cam = this.cameras.main;
+      cam.setSize(this.scale.width, this.scale.height).setZoom(ZOOM).centerOn(VIEW.cx, VIEW.cy);
+      if (this.bgImg) { const src = this.bgImg.texture.getSourceImage(), k = Math.max(VIEW.w / src.width, VIEW.h / src.height, W / src.width, (H + HUD) / src.height);
+        this.bgImg.setPosition(VIEW.cx, VIEW.cy).setDisplaySize(src.width * k, src.height * k); }
+      if (VIEW.mode === "side") {
+        const sw = (VIEW.w - W) / 2, L = -sw / 2, R = W + sw / 2, top = VIEW.cy - VIEW.h / 2;
+        this.hudBg.setPosition(L, VIEW.cy).setSize(sw, VIEW.h); this.hudBg.setDisplaySize(sw, VIEW.h);
+        this.hudBg2.setVisible(true).setPosition(R, VIEW.cy).setSize(sw, VIEW.h); this.hudBg2.setDisplaySize(sw, VIEW.h);
+        this.hudLine.setVisible(false);
+        this.backTxt.setOrigin(0.5).setPosition(L, top + 32);
+        this.levelsBtn.setPosition(L, top + 92);
+        this.lvlText.setPosition(L, VIEW.cy - 6).setWordWrapWidth(sw - 12).setAlign("center");
+        this.shotText.setPosition(L, VIEW.cy + 34).setWordWrapWidth(sw - 12).setAlign("center");
+        this.shotText.setText(this.shotText.text.replace(/  ·  /g, "\n"));
+        this.hintBtn.setPosition(R, top + 60); this.restartBtn.setPosition(R, top + 128); this.muteBtn.setPosition(R, VIEW.cy + VIEW.h / 2 - 40);
+      } else {
+        this.hudBg.setPosition(VIEW.cx, -HUD / 2).setSize(VIEW.w, HUD); this.hudBg.setDisplaySize(VIEW.w, HUD); this.hudBg2.setVisible(false);
+        this.hudLine.setVisible(true).setPosition(VIEW.cx, -1).setSize(VIEW.w, 2); this.hudLine.setDisplaySize(VIEW.w, 2);
+        this.backTxt.setOrigin(0, 0.5).setPosition(14, -HUD / 2); this.levelsBtn.setPosition(170, -HUD / 2);
+        this.lvlText.setPosition(W / 2, -HUD / 2 - 10).setWordWrapWidth(null); this.shotText.setPosition(W / 2, -HUD / 2 + 13).setWordWrapWidth(null);
+        this.hintBtn.setPosition(W - 232, -HUD / 2); this.restartBtn.setPosition(W - 62, -HUD / 2); this.muteBtn.setPosition(W - 150, -HUD / 2);
+      }
+      if (this.updateHud && this.lvlText) this.updateHud();
     }
 
     button(x, y, label, key, scale, cb) {
@@ -233,7 +277,7 @@
     updateHud() {
       const best = store.get("gghd-best-" + this.levelIdx);
       this.lvlText.setText("Level " + (this.levelIdx + 1) + " / " + levels.length);
-      this.shotText.setText("Shots " + this.strokes + "  ·  Par " + this.L.par + (best ? "  ·  Best " + best : ""));
+      this.shotText.setText(["Shots " + this.strokes, "Par " + this.L.par].concat(best ? ["Best " + best] : []).join(VIEW.mode === "side" ? "\n" : "  ·  "));
       this.muteBtn.setText(this.sound.mute ? "🔇" : "🔊");
     }
 
@@ -277,8 +321,8 @@
     showLevels() {
       if (this.levelsOpen) return;
       this.levelsOpen = true; this.aim = null; this.clearHint();
-      const layer = this.add.container(0, 0).setDepth(OVERLAY);
-      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0.82).setInteractive();
+      const layer = this.add.container(0, VIEW.mode === "side" ? 34 : 0).setDepth(OVERLAY);   // no HUD strip above the course in side layout
+      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W * 4, (H + HUD) * 4, 0x05061a, 0.82).setInteractive();
       layer.add(dim);
       layer.add(this.txt(W / 2, -26, "CHOOSE A LEVEL", 22, "#ffffff").setOrigin(0.5));
       layer.add(this.txt(W / 2, -4, "Stars " + progress.totalStars() + " / " + levels.length * 3, 13, "#c9cdf5").setOrigin(0.5));
@@ -431,7 +475,7 @@
       const nStars = this.starsFor(s);
       const cx = W / 2, cy = (H - HUD) / 2 - 10;
 
-      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0).setInteractive().setDepth(OVERLAY);
+      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W * 4, (H + HUD) * 4, 0x05061a, 0).setInteractive().setDepth(OVERLAY);
       this.tweens.add({ targets: dim, fillAlpha: 0.55, duration: 300 });
       const box = this.add.container(cx, cy).setScale(0.6).setAlpha(0).setDepth(OVERLAY + 1);
       box.add(this.add.image(0, 0, "panel").setScale(0.5, 0.62));
@@ -522,13 +566,27 @@
   }
 
   // ================================================================ boot (wait for the font so text never flashes)
-  const start = () => window.__GGHD = new Phaser.Game({
+  function relayout() {
+    const game = window.__GGHD; if (!game) return;
+    computeView();
+    game.scale.setGameSize(VIEW.w * ZOOM, VIEW.h * ZOOM);
+    game.scale.refresh();
+    const play = game.scene.getScene("play");
+    if (play && play.sys.isActive() && play.hudBg) play.layoutHud();
+  }
+  let rt = 0;
+  const queueLayout = () => { clearTimeout(rt); rt = setTimeout(relayout, 80); setTimeout(relayout, 450); };   // iOS reports the new size a moment after rotating
+  window.addEventListener("resize", queueLayout);
+  window.addEventListener("orientationchange", queueLayout);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", queueLayout);
+
+  const start = () => (computeView(), window.__GGHD = new Phaser.Game({
     type: Phaser.AUTO, parent: "game", backgroundColor: "#06071a",
-    width: W * ZOOM, height: (H + HUD) * ZOOM,
+    width: VIEW.w * ZOOM, height: VIEW.h * ZOOM,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     render: { antialias: true, roundPixels: false },
     scene: [Preload, Play],
-  });
+  }));
   if (document.fonts && document.fonts.load) document.fonts.load("20px Michroma").then(start, start);
   else start();
 })();
