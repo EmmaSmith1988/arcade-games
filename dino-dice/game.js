@@ -675,7 +675,7 @@
   }
   const pickTrinket = (excl) => pickByRarity(TR_IDS.filter((id) => !owns(id) && !excl.has(id)), (id) => TR[id].r);
   const pickKind = (excl) => pickByRarity(SPECIAL.filter((k) => !excl.has(k)), (k) => KINDS[k].r);
-  const pickUp = (excl) => pickByRarity(UP_IDS.filter((u) => !excl.has(u)), (u) => UPGRADES[u].r);
+  const pickUp = (excl) => pickByRarity(UP_IDS.filter((u) => u !== "snack" && !excl.has(u)), (u) => UPGRADES[u].r);
   const CHART_POOL = ["high", "pair", "pair", "twopair", "three", "three", "straight", "fullhouse", "bigstraight", "four", "five"];
   function genShop() {
     const g = S.G, items = [], used = new Set();
@@ -765,6 +765,14 @@
       if (!S.G.bag.some((d) => UPGRADES[id].can(d))) { toast("None of your dice can use that one."); return; }
       chooseDie(id, done, "pack");
     }
+  }
+  // Permanent shop service: remove a die. Costs 2, then 1 more every time you use it for the rest of the run.
+  const removeCost = () => 2 + (S.G.removals || 0);
+  function removeDie() {
+    const g = S.G, cost = removeCost();
+    if (g.money < cost) { toast("Not enough coins!"); return; }
+    if (g.bag.length <= g.handSize) { toast("You need more than " + g.handSize + " dice in your bag to remove one."); return; }
+    chooseDie("snack", () => { g.money -= cost; g.removals = (g.removals || 0) + 1; }, "shop");
   }
   function packSkip() { S.packOpen = null; closeModal(); autosave(); }
   function shopReroll() {
@@ -916,7 +924,10 @@
     const items = S.shop.items.map((it, i) => (it.type === "pack" ? "" : card(it, i))).join("");
     const packs = S.shop.items.map((it, i) => (it.type === "pack" ? card(it, i) : "")).join("");
     return hudHtml() + '<div class="shophead"><h2>' + ic("pickup-truck") + ' Supply Jeep</h2><button class="btn blue sm" data-act="shopreroll"' + (g.money < cost ? " disabled" : "") + ">Restock " + cash(cost) + '</button></div><div class="items three">' + items + '</div><h3 class="sub">' + ic("package") + ' Packs</h3><div class="items">' + packs +
-      "</div>" + trinketsHtml() + '<button class="btn" data-act="leave">Continue the journey ▶</button>';
+      "</div>" +
+      '<div class="service">' + ic("green-salad") + '<div><b>Feed a die to Pip</b><small>Remove a die from your bag (' + g.bag.length + ' dice). Costs 1 more every time you use it.</small></div><button class="btn sm red" data-act="remove"' +
+      (g.money < removeCost() || g.bag.length <= g.handSize ? " disabled" : "") + ">Remove " + cash(removeCost()) + "</button></div>" +
+      trinketsHtml() + '<button class="btn" data-act="leave">Continue the journey ▶</button>';
   }
   function overHtml() {
     const g = S.G, ck = g.mode === "story" && store.get(CKPT);
@@ -979,6 +990,7 @@
       case "packpick": packPick(+d.k); break;
       case "packskip": packSkip(); break;
       case "shopreroll": shopReroll(); break;
+      case "remove": removeDie(); break;
       case "sell": sell(+d.j); break;
     }
   }
