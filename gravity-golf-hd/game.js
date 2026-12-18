@@ -6,7 +6,8 @@
   // ---------------------------------------------------------------- game rules (same numbers as the classic version)
   const W = 800, H = 500, HUD = 60;          // play field is 800x500; a 60px HUD strip sits above it
   const BALL_R = 7, HOLE_R = 15;
-  const DT = 1 / 120, DRAG = 0.5, MAX_PULL = 140, POWER = 4.2, GRAV = 3e6, MAX_FLIGHT = 7;
+  const DT = 1 / 120, DRAG = 0.5, MAX_PULL = 140, POWER = 4.2, GRAV = 2e6, MAX_FLIGHT = 7;
+  const PLANET_REACH = 100;   // planet gravity fades out this far (px) beyond the surface, times the planet's mass
   // Easier than the classic: the hole pulls the ball in when it's close, and a slow ball brakes hard instead of drifting.
   const HOLE_PULL = 2800, HOLE_PULL_R = 110, HOLE_DAMP = 4;   // pull strength at the hole, reach (px), extra damping near it
   const SETTLE_SPEED = 150, SETTLE_DRAG = 2.6, STOP_SPEED = 20;
@@ -37,7 +38,9 @@
       const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
       if (d < p.r + BALL_R) return "crash";
       const m = (p.m || 1) * (p.r / 30) * (p.r / 30);
-      const a = (GRAV * m) / (d2 + 400);
+      let a = (GRAV * m) / (d2 + 400);
+      const R = p.r + PLANET_REACH * (p.m || 1), t = Math.min(1, Math.max(0, (d - R * 0.55) / (R * 0.45)));
+      a *= 1 - t * t * (3 - 2 * t);   // smooth fade to zero at the edge of the reach
       b.vx += (a * dx / d) * DT; b.vy += (a * dy / d) * DT;
     }
     const hx0 = L.hole[0] - b.x, hy0 = L.hole[1] - b.y, hd = Math.hypot(hx0, hy0);
@@ -55,6 +58,50 @@
     const hx = L.hole[0] - b.x, hy = L.hole[1] - b.y;
     if (hx * hx + hy * hy < (HOLE_R - 3) * (HOLE_R - 3)) return "hole";
     return "ok";
+  }
+
+  // Hint solver: try lots of shots from (x, y) and pick the most forgiving one that sinks the ball.
+  // If nothing goes in from here, pick the shot that leaves the ball closest to the hole.
+  function simulate(L, x, y, vx, vy, keepPath) {
+    const b = { x, y, vx, vy }, path = keepPath ? [[x, y]] : null;
+    let t = 0, res = "ok";
+    while (t < MAX_FLIGHT) {
+      res = step(b, L); t += DT;
+      if (keepPath && Math.round(t / DT) % 3 === 0) path.push([b.x, b.y]);
+      if (res !== "ok") break;
+      if (t > 0.5 && Math.hypot(b.vx, b.vy) < STOP_SPEED) { res = "stop"; break; }
+    }
+    if (keepPath) path.push([b.x, b.y]);
+    return { res, t, x: b.x, y: b.y, path };
+  }
+  function solve(L, x, y) {
+    const A = 180, P = 18, grid = [];
+    const pullAt = (j) => 12 + (MAX_PULL - 12) * j / (P - 1);
+    for (let i = 0; i < A; i++) {
+      const ang = (i / A) * Math.PI * 2, row = [];
+      for (let j = 0; j < P; j++) {
+        const pull = pullAt(j), r = simulate(L, x, y, Math.cos(ang) * pull * POWER, Math.sin(ang) * pull * POWER);
+        row.push({ ang, pull, res: r.res, t: r.t, miss: r.res === "crash" || r.res === "timeout" ? 1e9 : Math.hypot(L.hole[0] - r.x, L.hole[1] - r.y) });
+      }
+      grid.push(row);
+    }
+    let best = null, bestScore = -1;
+    for (let i = 0; i < A; i++) for (let j = 0; j < P; j++) {
+      if (grid[i][j].res !== "hole") continue;
+      let n = 0;   // how many neighbouring shots also go in = how forgiving this shot is
+      for (let di = -3; di <= 3; di++) for (let dj = -2; dj <= 2; dj++) {
+        const c = grid[(i + di + A) % A][j + dj]; if (c && c.res === "hole") n++;
+      }
+      const score = n * 10 - grid[i][j].t;
+      if (score > bestScore) { bestScore = score; best = grid[i][j]; }
+    }
+    let sinks = !!best;
+    if (!best) {
+      for (const row of grid) for (const c of row) if (!best || c.miss < best.miss) best = c;
+      if (!best || best.miss >= 1e9) return null;
+    }
+    const path = simulate(L, x, y, Math.cos(best.ang) * best.pull * POWER, Math.sin(best.ang) * best.pull * POWER, true).path;
+    return { ang: best.ang, pull: best.pull, sinks, path };
   }
 
   // ================================================================ Preload scene: loading bar + assets
@@ -131,7 +178,7 @@
         holder.setScale(0);
         this.tweens.add({ targets: holder, scale: 1, duration: 650, delay: 150 + i * 140, ease: "Back.easeOut" });
         // gravity ripples flowing inward show the pull
-        const outer = p.r + 38 * m;
+        const outer = p.r + PLANET_REACH * m * 0.8;
         this.time.addEvent({ delay: 1400, loop: true, startAt: i * 400, callback: () => {
           const rp = this.add.image(p.x, p.y, "ripple").setTint(glowCol).setAlpha(0).setScale((outer * 2) / 120).setBlendMode("ADD");
           this.tweens.add({ targets: rp, scale: (p.r * 2) / 120, duration: 1900, ease: "Quad.easeIn",
@@ -185,6 +232,9 @@
       this.shotText = this.txt(W / 2, -HUD / 2 + 13, "", 14, "#c9cdf5").setOrigin(0.5);
       this.muteBtn = this.txt(W - 150, -HUD / 2, "", 22).setOrigin(0.5).setInteractive({ useHandCursor: true });
       this.muteBtn.on("pointerdown", () => { this.sound.mute = !this.sound.mute; store.set("gghd-mute", this.sound.mute ? "1" : ""); this.updateHud(); });
+      this.hintBtn = this.button(W - 232, -HUD / 2, "Hint", "btn", 0.36, () => this.showHint());
+      this.hintLayer = this.add.container(0, 0);
+      this.hint = null; this.onTarget = false;
       this.button(W - 62, -HUD / 2, "Restart", "btn2", 0.36, () => this.scene.restart({ level: this.levelIdx, total: this.totalStrokes }));
 
       // --- sound
@@ -222,7 +272,8 @@
     }
 
     banner(msg) {
-      const t = this.txt(W / 2, H - 40, msg, 22, "#ffffff").setOrigin(0.5).setAlpha(0);
+      if (this.bannerText) { this.tweens.killTweensOf(this.bannerText); this.bannerText.destroy(); }
+      const t = this.bannerText = this.txt(W / 2, H - 40, msg, 22, "#ffffff").setOrigin(0.5).setAlpha(0);
       t.y += 30;
       this.tweens.chain({ targets: t, tweens: [
         { y: t.y - 30, alpha: 1, duration: 500, delay: 600, ease: "Back.easeOut" },
@@ -250,6 +301,64 @@
       this.idleRing.setPosition(this.b.x, this.b.y).setVisible(!this.moving && !this.won && !this.aim);
     }
 
+    clearHint() {
+      this.hint = null; this.onTarget = false;
+      this.hintLayer.each((o) => this.tweens.killTweensOf(o));
+      if (this.hintK) { this.tweens.killTweensOf(this.hintK); this.hintK = null; }
+      this.hintLayer.removeAll(true);
+    }
+
+    showHint() {
+      if (this.moving || this.won) return;
+      this.clearHint();
+      const thinking = this.txt(W / 2, (H - HUD) / 2, "Finding a shot…", 22, "#ffe37a").setOrigin(0.5);
+      this.hintLayer.add(thinking);
+      // let the "thinking" text draw first, then run the search (about a few thousand simulated shots)
+      this.time.delayedCall(60, () => {
+        const h = solve(this.L, this.b.x, this.b.y);
+        this.hintLayer.remove(thinking, true);
+        if (!h) { this.banner("No safe shot from here. Try Restart."); return; }
+        this.hint = h;
+        this.hintsUsed = (this.hintsUsed || 0) + 1;
+        // 1) the ball's path, as golden dots that light up from the ball outwards
+        h.path.forEach((pt, i) => {
+          if (i % 2) return;
+          const d = this.add.image(pt[0], pt[1], "spark").setTint(0xffd84a).setBlendMode("ADD").setScale(0.32).setAlpha(0);
+          this.hintLayer.add(d);
+          this.tweens.add({ targets: d, alpha: 0.85, duration: 200, delay: i * 6 });
+          this.tweens.add({ targets: d, scale: 0.5, duration: 500, yoyo: true, repeat: -1, delay: 600 + i * 12, ease: "Sine.easeInOut" });
+        });
+        // a comet that keeps running along the path
+        const comet = this.add.image(h.path[0][0], h.path[0][1], "sparkle").setTint(0xfff3b0).setBlendMode("ADD").setScale(0.5);
+        this.hintLayer.add(comet);
+        const pts = h.path, k = this.hintK = { i: 0 };
+        this.tweens.add({ targets: k, i: pts.length - 1, duration: Math.max(900, pts.length * 14), repeat: -1, repeatDelay: 300,
+          onUpdate: () => { const p = pts[Math.floor(k.i)]; comet.setPosition(p[0], p[1]); } });
+        // 2) how to pull: a ghost arrow from the ball, pointing the way you drag
+        const g = this.add.graphics(); this.hintLayer.add(g);
+        // draw it from the ball if it fits on screen, otherwise from the middle (you can start a drag anywhere)
+        const fits = (x, y) => x > 30 && x < W - 30 && y > 30 && y < H - 30;
+        let bx = this.b.x, by = this.b.y, ex = bx - Math.cos(h.ang) * h.pull, ey = by - Math.sin(h.ang) * h.pull;
+        if (!fits(ex - Math.cos(h.ang) * 30, ey - Math.sin(h.ang) * 30)) {
+          bx = W / 2 + Math.cos(h.ang) * h.pull / 2; by = H / 2 + Math.sin(h.ang) * h.pull / 2;
+          ex = bx - Math.cos(h.ang) * h.pull; ey = by - Math.sin(h.ang) * h.pull;
+          g.lineStyle(2, 0xffd84a, 0.9).strokeCircle(bx, by, 9);
+          const start = this.txt(bx + Math.cos(h.ang) * 22, by + Math.sin(h.ang) * 22, "Press here", 12, "#ffe37a").setOrigin(0.5);
+          this.hintLayer.add(start); this.tweens.add({ targets: start, alpha: { from: 1, to: 0.45 }, duration: 700, yoyo: true, repeat: -1 });
+        }
+        g.lineStyle(4, 0x000000, 0.35).lineBetween(bx, by, ex, ey);
+        g.lineStyle(2.5, 0xffd84a, 0.95).lineBetween(bx, by, ex, ey);
+        const ah = Math.atan2(ey - by, ex - bx);
+        g.fillStyle(0xffd84a, 0.95).fillTriangle(ex + Math.cos(ah) * 9, ey + Math.sin(ah) * 9,
+          ex + Math.cos(ah + 2.4) * 8, ey + Math.sin(ah + 2.4) * 8, ex + Math.cos(ah - 2.4) * 8, ey + Math.sin(ah - 2.4) * 8);
+        const pct = Math.round((h.pull / MAX_PULL) * 100);
+        const lbl = this.txt(ex - Math.cos(h.ang) * 16, ey - Math.sin(h.ang) * 16, "Pull " + pct + "%", 13, "#ffe37a").setOrigin(0.5);
+        this.hintLayer.add(lbl);
+        this.tweens.add({ targets: [g, lbl], alpha: { from: 1, to: 0.45 }, duration: 700, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        this.banner(h.sinks ? "Pull back along the gold arrow. The ring turns green when you're on target." : "No hole-in-one from here. This shot gets you closest.");
+      });
+    }
+
     launchVector() {
       const a = this.aim; if (!a) return null;
       let dx = a.ax - a.cx, dy = a.ay - a.cy; const len = Math.hypot(dx, dy);
@@ -265,6 +374,7 @@
       this.tweens.add({ targets: this.ball, scaleX: (BALL_R * 2.3) / 64, scaleY: (BALL_R * 2.3) / 64, duration: 80 });
       if (!v || this.moving || this.won) return;
       this.b.vx = v.vx; this.b.vy = v.vy; this.moving = true; this.flightT = 0;
+      this.clearHint();
       this.strokes++; this.updateHud();
       this.sound.play("launch", { volume: 0.5 + 0.5 * v.pull / MAX_PULL });
       this.burst.explode(10, this.b.x, this.b.y);
@@ -384,7 +494,14 @@
       // power ring around the ball, green -> yellow -> red
       const t = v.pull / MAX_PULL;
       const col = Phaser.Display.Color.Interpolate.ColorWithColor(new Phaser.Display.Color(80, 250, 160), new Phaser.Display.Color(255, 80, 90), 100, t * 100);
-      const c = Phaser.Display.Color.GetColor(col.r, col.g, col.b);
+      let c = Phaser.Display.Color.GetColor(col.r, col.g, col.b);
+      if (this.hint) {   // matching the hint? ring goes bright green with a little tick
+        let da = Math.abs(Math.atan2(v.vy, v.vx) - this.hint.ang); if (da > Math.PI) da = Math.PI * 2 - da;
+        const on = da < 0.045 && Math.abs(v.pull - this.hint.pull) < 6;
+        if (on && !this.onTarget) this.sound.play("click", { volume: 0.5, detune: 600 });
+        this.onTarget = on;
+        if (on) { c = 0x39ff88; this.power.lineStyle(9, 0x39ff88, 0.25).beginPath().arc(this.b.x, this.b.y, 17, 0, Math.PI * 2).strokePath(); }
+      }
       this.power.lineStyle(5, 0x000000, 0.35).beginPath().arc(this.b.x, this.b.y, 17, 0, Math.PI * 2).strokePath();
       this.power.lineStyle(3.5, c, 1).beginPath().arc(this.b.x, this.b.y, 17, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2).strokePath();
       // squash the ball toward the pull direction
