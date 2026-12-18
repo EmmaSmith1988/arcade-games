@@ -11,6 +11,7 @@
   const PLANET_GLOW = [0xff6a4a, 0x4ab8ff, 0xffc870, 0xb070ff];
   const SECTOR_TINT = [0x8be9fd, 0x5ff0d0, 0xffa25a];   // accent colour per sector
   const FONT = "Michroma, system-ui, sans-serif";
+  const OVERLAY = 1000;    // depth of the level-complete panel and level picker: above everything in the level
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -111,6 +112,7 @@
         // gravity ripples flowing inward show the pull
         const outer = p.r + PLANET_REACH * m * 0.8;
         this.time.addEvent({ delay: 1400, loop: true, startAt: i * 400, callback: () => {
+          if (this.won || this.levelsOpen) return;
           const rp = this.add.image(p.x, p.y, "ripple").setTint(glowCol).setAlpha(0).setScale((outer * 2) / 120).setBlendMode("ADD");
           this.tweens.add({ targets: rp, scale: (p.r * 2) / 120, duration: 1900, ease: "Quad.easeIn",
             onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.35), onComplete: () => rp.destroy() });
@@ -146,7 +148,7 @@
       this.burst = this.add.particles(0, 0, "spark", { lifespan: { min: 400, max: 900 }, speed: { min: 60, max: 260 }, scale: { start: 0.7, end: 0 },
         alpha: { start: 1, end: 0 }, blendMode: "ADD", emitting: false });
       this.sparkles = this.add.particles(0, 0, "sparkle", { lifespan: 900, speed: { min: 40, max: 180 }, scale: { start: 0.6, end: 0 },
-        rotate: { min: 0, max: 360 }, blendMode: "ADD", gravityY: 120, emitting: false });
+        rotate: { min: 0, max: 360 }, blendMode: "ADD", gravityY: 120, emitting: false }).setDepth(OVERLAY + 3);
 
       // --- aim preview dots and power ring
       this.dots = [];
@@ -255,6 +257,7 @@
       // dark ripples falling in show how far it reaches
       const outer = p.r + (p.reach || PLANET_REACH) * 0.7;
       this.time.addEvent({ delay: 1000, loop: true, startAt: i * 300, callback: () => {
+        if (this.won || this.levelsOpen) return;
         const rp = this.add.image(p.x, p.y, "ripple").setTint(0xff8a4a).setAlpha(0).setScale((outer * 2) / 120).setBlendMode("ADD");
         this.tweens.add({ targets: rp, scale: (p.r * 2) / 120, duration: 1500, ease: "Cubic.easeIn",
           onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.3), onComplete: () => rp.destroy() });
@@ -274,7 +277,7 @@
     showLevels() {
       if (this.levelsOpen) return;
       this.levelsOpen = true; this.aim = null; this.clearHint();
-      const layer = this.add.container(0, 0);
+      const layer = this.add.container(0, 0).setDepth(OVERLAY);
       const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0.82).setInteractive();
       layer.add(dim);
       layer.add(this.txt(W / 2, -26, "CHOOSE A LEVEL", 22, "#ffffff").setOrigin(0.5));
@@ -428,9 +431,9 @@
       const nStars = this.starsFor(s);
       const cx = W / 2, cy = (H - HUD) / 2 - 10;
 
-      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0).setInteractive();
+      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0).setInteractive().setDepth(OVERLAY);
       this.tweens.add({ targets: dim, fillAlpha: 0.55, duration: 300 });
-      const box = this.add.container(cx, cy).setScale(0.6).setAlpha(0);
+      const box = this.add.container(cx, cy).setScale(0.6).setAlpha(0).setDepth(OVERLAY + 1);
       box.add(this.add.image(0, 0, "panel").setScale(0.5, 0.62));
       box.add(this.txt(0, -88, last ? "All " + levels.length + " holes done!" : label, 30, "#ffe37a").setOrigin(0.5));
       const sub = last ? "Stars: " + progress.totalStars() + " / " + levels.length * 3 + " · last hole " + label.toLowerCase()
@@ -460,7 +463,7 @@
       };
       const b1 = this.button(cx + 66, cy + 80, last ? "All levels" : "Next level", "btn", 0.5, go);
       const b2 = this.button(cx - 92, cy + 80, "Retry", "btn2", 0.38, () => this.scene.restart({ level: this.levelIdx }));
-      [b1, b2].forEach((b, i) => { b.setAlpha(0).y += 20; this.tweens.add({ targets: b, alpha: 1, y: b.y - 20, duration: 350, delay: 300 + i * 80, ease: "Back.easeOut" }); });
+      [b1, b2].forEach((b, i) => { b.setDepth(OVERLAY + 2); b.setAlpha(0).y += 20; this.tweens.add({ targets: b, alpha: 1, y: b.y - 20, duration: 350, delay: 300 + i * 80, ease: "Back.easeOut" }); });
       this.tweens.add({ targets: b1, scale: 1.05, duration: 600, yoyo: true, repeat: -1, delay: 1400, ease: "Sine.easeInOut" });
     }
 
