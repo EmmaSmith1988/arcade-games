@@ -2,106 +2,30 @@
 (() => {
   "use strict";
 
-  // ---------------------------------------------------------------- game rules
-  const W = 800, H = 500, HUD = 60;          // play field is 800x500; a 60px HUD strip sits above it
-  const BALL_R = 7, HOLE_R = 15;
-  const DT = 1 / 120, DRAG = 0.5, MAX_PULL = 140, POWER = 4.2, GRAV = 2e6, MAX_FLIGHT = 7;
-  const PLANET_REACH = 100;   // planet gravity fades out this far (px) beyond the surface, times the planet's mass
-  // The hole pulls the ball in when it's close, and a slow ball brakes hard instead of drifting.
-  const HOLE_PULL = 2800, HOLE_PULL_R = 110, HOLE_DAMP = 4;   // pull strength at the hole, reach (px), extra damping near it
-  const SETTLE_SPEED = 150, SETTLE_DRAG = 2.6, STOP_SPEED = 20;
-  const ZOOM = 2;                             // render at 2x so art stays sharp on phones and retina screens
-
-  const levels = [
-    { par: 1, hint: "Drag back anywhere, release to fire.", start: [100, 400], hole: [700, 100], planets: [] },
-    { par: 2, hint: "Gravity bends your shot. Use it.", start: [100, 250], hole: [700, 250], planets: [{ x: 400, y: 250, r: 32 }] },
-    { par: 2, hint: "Slingshot round the planets.", start: [100, 420], hole: [700, 80],
-      planets: [{ x: 300, y: 300, r: 28 }, { x: 520, y: 190, r: 34 }] },
-    { par: 3, hint: "Thread the gap.", start: [100, 250], hole: [710, 250],
-      planets: [{ x: 400, y: 140, r: 42 }, { x: 400, y: 360, r: 42 }] },
-    { par: 3, hint: "Heavy world. Try an orbit.", start: [90, 440], hole: [450, 70],
-      planets: [{ x: 450, y: 270, r: 50, m: 1.4 }, { x: 720, y: 400, r: 22 }] },
-  ];
+  // ---------------------------------------------------------------- rules, levels and physics live in physics.js and levels.js
+  const { C, step, solve } = window.GGPhysics;
+  const { levels, SECTORS } = window.GGLevels;
+  const { W, H, BALL_R, HOLE_R, DT, MAX_PULL, POWER, MAX_FLIGHT, STOP_SPEED, PLANET_REACH } = C;
+  const HUD = 60;          // a 60px HUD strip sits above the 800x500 play field
+  const ZOOM = 2;          // render at 2x so art stays sharp on phones and retina screens
   const PLANET_GLOW = [0xff6a4a, 0x4ab8ff, 0xffc870, 0xb070ff];
-  const FONT = "Fredoka, system-ui, sans-serif";
+  const SECTOR_TINT = [0x8be9fd, 0x5ff0d0, 0xffa25a];   // accent colour per sector
+  const FONT = "Michroma, system-ui, sans-serif";
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
   };
-
-  // Shared physics step (planet gravity, hole pull and settle braking). Returns "ok" | "crash" | "hole"; sets b.bounced.
-  function step(b, L) {
-    b.bounced = false;
-    for (const p of L.planets) {
-      const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
-      if (d < p.r + BALL_R) return "crash";
-      const m = (p.m || 1) * (p.r / 30) * (p.r / 30);
-      let a = (GRAV * m) / (d2 + 400);
-      const R = p.r + PLANET_REACH * (p.m || 1), t = Math.min(1, Math.max(0, (d - R * 0.55) / (R * 0.45)));
-      a *= 1 - t * t * (3 - 2 * t);   // smooth fade to zero at the edge of the reach
-      b.vx += (a * dx / d) * DT; b.vy += (a * dy / d) * DT;
-    }
-    const hx0 = L.hole[0] - b.x, hy0 = L.hole[1] - b.y, hd = Math.hypot(hx0, hy0);
-    if (hd < HOLE_PULL_R && hd > 0.01) {
-      const k = 1 - hd / HOLE_PULL_R, damp = 1 - HOLE_DAMP * k * DT;
-      b.vx += (HOLE_PULL * k * hx0 / hd) * DT; b.vy += (HOLE_PULL * k * hy0 / hd) * DT;
-      b.vx *= damp; b.vy *= damp;
-    }
-    const f = 1 - (Math.hypot(b.vx, b.vy) < SETTLE_SPEED ? SETTLE_DRAG : DRAG) * DT; b.vx *= f; b.vy *= f;
-    b.x += b.vx * DT; b.y += b.vy * DT;
-    if (b.x < BALL_R) { b.x = BALL_R; b.vx = Math.abs(b.vx) * 0.8; b.bounced = true; }
-    if (b.x > W - BALL_R) { b.x = W - BALL_R; b.vx = -Math.abs(b.vx) * 0.8; b.bounced = true; }
-    if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy) * 0.8; b.bounced = true; }
-    if (b.y > H - BALL_R) { b.y = H - BALL_R; b.vy = -Math.abs(b.vy) * 0.8; b.bounced = true; }
-    const hx = L.hole[0] - b.x, hy = L.hole[1] - b.y;
-    if (hx * hx + hy * hy < (HOLE_R - 3) * (HOLE_R - 3)) return "hole";
-    return "ok";
-  }
-
-  // Hint solver: try lots of shots from (x, y) and pick the most forgiving one that sinks the ball.
-  // If nothing goes in from here, pick the shot that leaves the ball closest to the hole.
-  function simulate(L, x, y, vx, vy, keepPath) {
-    const b = { x, y, vx, vy }, path = keepPath ? [[x, y]] : null;
-    let t = 0, res = "ok";
-    while (t < MAX_FLIGHT) {
-      res = step(b, L); t += DT;
-      if (keepPath && Math.round(t / DT) % 3 === 0) path.push([b.x, b.y]);
-      if (res !== "ok") break;
-      if (t > 0.5 && Math.hypot(b.vx, b.vy) < STOP_SPEED) { res = "stop"; break; }
-    }
-    if (keepPath) path.push([b.x, b.y]);
-    return { res, t, x: b.x, y: b.y, path };
-  }
-  function solve(L, x, y) {
-    const A = 180, P = 18, grid = [];
-    const pullAt = (j) => 12 + (MAX_PULL - 12) * j / (P - 1);
-    for (let i = 0; i < A; i++) {
-      const ang = (i / A) * Math.PI * 2, row = [];
-      for (let j = 0; j < P; j++) {
-        const pull = pullAt(j), r = simulate(L, x, y, Math.cos(ang) * pull * POWER, Math.sin(ang) * pull * POWER);
-        row.push({ ang, pull, res: r.res, t: r.t, miss: r.res === "crash" || r.res === "timeout" ? 1e9 : Math.hypot(L.hole[0] - r.x, L.hole[1] - r.y) });
-      }
-      grid.push(row);
-    }
-    let best = null, bestScore = -1;
-    for (let i = 0; i < A; i++) for (let j = 0; j < P; j++) {
-      if (grid[i][j].res !== "hole") continue;
-      let n = 0;   // how many neighbouring shots also go in = how forgiving this shot is
-      for (let di = -3; di <= 3; di++) for (let dj = -2; dj <= 2; dj++) {
-        const c = grid[(i + di + A) % A][j + dj]; if (c && c.res === "hole") n++;
-      }
-      const score = n * 10 - grid[i][j].t;
-      if (score > bestScore) { bestScore = score; best = grid[i][j]; }
-    }
-    let sinks = !!best;
-    if (!best) {
-      for (const row of grid) for (const c of row) if (!best || c.miss < best.miss) best = c;
-      if (!best || best.miss >= 1e9) return null;
-    }
-    const path = simulate(L, x, y, Math.cos(best.ang) * best.pull * POWER, Math.sin(best.ang) * best.pull * POWER, true).path;
-    return { ang: best.ang, pull: best.pull, sinks, path };
-  }
+  // progress: stars per level (0-3), highest unlocked level, last level played
+  const progress = {
+    stars(i) { return parseInt(store.get("gghd-stars-" + i) || "0", 10); },
+    unlocked() {
+      let u = parseInt(store.get("gghd-unlocked") || "0", 10);
+      for (let i = 0; i < levels.length; i++) if (store.get("gghd-best-" + i)) u = Math.max(u, i + 1);   // earlier saves
+      return Math.min(levels.length - 1, u);
+    },
+    totalStars() { let n = 0; for (let i = 0; i < levels.length; i++) n += this.stars(i); return n; },
+  };
 
   // ================================================================ Preload scene: loading bar + assets
   class Preload extends Phaser.Scene {
@@ -114,7 +38,9 @@
       this.load.on("progress", (v) => { bar.width = 600 * v; });
 
       this.load.setPath("assets/");
-      this.load.image("bg", "bg.jpg");
+      ["bg", "bg2", "bg3"].forEach((k) => this.load.image(k, k + ".jpg"));
+      for (let i = 0; i < 3; i++) this.load.image("rock" + i, "rock" + i + ".png");
+      ["beam", "cap", "bh_disk", "bh_core"].forEach((k) => this.load.image(k, k + ".png"));
       for (let i = 0; i < 4; i++) this.load.image("planet" + i, "planet" + i + ".png");
       ["shade", "glow", "ball", "spark", "sparkle", "portal", "ring", "panel", "btn", "btn2"].forEach((k) => this.load.image(k, k + ".png"));
       this.load.spritesheet("flag", "flag.png", { frameWidth: 64, frameHeight: 96 });
@@ -127,7 +53,8 @@
       const pts = []; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 26 : 60; pts.push({ x: 64 + r * Math.cos(a), y: 66 + r * Math.sin(a) }); }
       g.fillStyle(0xffffff, 1).fillPoints(pts, true); g.generateTexture("star", 128, 128); g.destroy();
       this.anims.create({ key: "wave", frames: this.anims.generateFrameNumbers("flag", { start: 0, end: 7 }), frameRate: 10, repeat: -1 });
-      this.scene.start("play", { level: 0, total: 0 });
+      const last = parseInt(store.get("gghd-current") || "0", 10);
+      this.scene.start("play", { level: Math.min(progress.unlocked(), Math.max(0, last)) });
     }
   }
 
@@ -135,21 +62,23 @@
   class Play extends Phaser.Scene {
     constructor() { super("play"); }
 
-    init(data) { this.levelIdx = data.level; this.totalStrokes = data.total; }
+    init(data) { this.levelIdx = data.level || 0; store.set("gghd-current", String(this.levelIdx)); }
 
     txt(x, y, s, size, color, extra) {
-      return this.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: size + "px", fontStyle: "700", color: color || "#ffffff",
+      return this.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: Math.max(11, Math.round(size * 0.78)) + "px", fontStyle: "normal", color: color || "#ffffff",
         stroke: "#0b0a24", strokeThickness: Math.max(2, size / 6) }, extra || {})).setResolution(ZOOM * 1.5);
     }
 
     create() {
       const L = this.L = levels[this.levelIdx];
+      this.levelsOpen = false; this.bannerText = null; this.hintK = null;   // the scene object is reused between levels
       const cam = this.cameras.main;
       cam.setZoom(ZOOM).centerOn(W / 2, (H - HUD) / 2);
       cam.fadeIn(350, 6, 7, 26);
 
       // --- background: painted nebula + twinkling stars + the odd shooting star
-      this.add.image(W / 2, (H - HUD) / 2, "bg").setDisplaySize(W, H + HUD);
+      const sector = SECTORS[L.sector];
+      this.add.image(W / 2, (H - HUD) / 2, sector.bg).setDisplaySize(W, H + HUD);
       for (let i = 0; i < 40; i++) {
         const s = this.add.image(Phaser.Math.Between(0, W), Phaser.Math.Between(-HUD, H), "sparkle")
           .setScale(Phaser.Math.FloatBetween(0.12, 0.3)).setAlpha(0.2).setBlendMode("ADD");
@@ -159,7 +88,8 @@
       this.time.addEvent({ delay: 4500, loop: true, callback: () => this.shootingStar() });
 
       // --- planets: glow, gravity ripples, rotating surface, fixed lighting, optional ring
-      L.planets.forEach((p, i) => {
+      L.planets.filter((p) => p.bh).forEach((p, i) => this.drawBlackHole(p, i));
+      L.planets.filter((p) => !p.bh).forEach((p, i) => {
         const kind = i % 4, glowCol = PLANET_GLOW[kind], m = p.m || 1, s = (p.r * 2) / 256;
         const holder = this.add.container(p.x, p.y);
         const glow = this.add.image(0, 0, "glow").setScale((p.r * 3.4) / 256).setTint(glowCol).setAlpha(0.55).setBlendMode("ADD");
@@ -183,6 +113,21 @@
           this.tweens.add({ targets: rp, scale: (p.r * 2) / 120, duration: 1900, ease: "Quad.easeIn",
             onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.35), onComplete: () => rp.destroy() });
         } });
+      });
+
+      // --- asteroids and beams
+      L.rocks.forEach((r, i) => {
+        const rock = this.add.image(r.x, r.y, "rock" + (i % 3)).setScale((r.r * 2) / 128).setAngle(i * 67);
+        this.tweens.add({ targets: rock, angle: rock.angle + (i % 2 ? 360 : -360), duration: 40000 + i * 7000, repeat: -1 });
+        rock.setScale(0); this.tweens.add({ targets: rock, scale: (r.r * 2) / 128, duration: 500, delay: 100 + i * 60, ease: "Back.easeOut" });
+      });
+      L.walls.forEach((w, i) => {
+        const len = Math.hypot(w[2] - w[0], w[3] - w[1]), ang = Math.atan2(w[3] - w[1], w[2] - w[0]);
+        const beam = this.add.tileSprite((w[0] + w[2]) / 2, (w[1] + w[3]) / 2, len * 2, 16, "beam").setScale(0.5).setRotation(ang);
+        const caps = [[w[0], w[1]], [w[2], w[3]]].map(([x, y]) => this.add.image(x, y, "cap").setScale(0.36));
+        const lights = [[w[0], w[1]], [w[2], w[3]]].map(([x, y]) => this.add.image(x, y, "spark").setTint(SECTOR_TINT[L.sector]).setBlendMode("ADD").setScale(0.5));
+        this.tweens.add({ targets: lights, alpha: { from: 1, to: 0.3 }, duration: 900, yoyo: true, repeat: -1, delay: i * 200 });
+        beam.setAlpha(0); this.tweens.add({ targets: [beam], alpha: 1, duration: 400, delay: 100 + i * 80 });
       });
 
       // --- hole: spinning portal + waving flag
@@ -217,6 +162,7 @@
       this.add.rectangle(W / 2, -HUD / 2, W, HUD, 0x070620, 0.55);
       this.add.rectangle(W / 2, -1, W, 2, 0x8be9fd, 0.25);
       const back = this.txt(14, -HUD / 2, "‹ Arcade", 17, "#8be9fd").setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+      this.button(170, -HUD / 2, "Levels", "btn2", 0.36, () => this.showLevels());
       back.on("pointerdown", () => { window.location.href = "../index.html"; });
       this.lvlText = this.txt(W / 2, -HUD / 2 - 10, "", 20, "#ffffff").setOrigin(0.5);
       this.shotText = this.txt(W / 2, -HUD / 2 + 13, "", 14, "#c9cdf5").setOrigin(0.5);
@@ -225,7 +171,7 @@
       this.hintBtn = this.button(W - 232, -HUD / 2, "Hint", "btn", 0.36, () => this.showHint());
       this.hintLayer = this.add.container(0, 0);
       this.hint = null; this.onTarget = false;
-      this.button(W - 62, -HUD / 2, "Restart", "btn2", 0.36, () => this.scene.restart({ level: this.levelIdx, total: this.totalStrokes }));
+      this.button(W - 62, -HUD / 2, "Restart", "btn2", 0.36, () => this.scene.restart({ level: this.levelIdx }));
 
       // --- sound
       this.sound.mute = !!store.get("gghd-mute");
@@ -238,11 +184,12 @@
       this.moving = false; this.won = false; this.flightT = 0; this.aim = null; this.acc = 0;
       this.placeBall(); this.updateHud();
       this.ball.setScale(0); this.tweens.add({ targets: this.ball, scale: (BALL_R * 2.3) / 64, duration: 400, delay: 300, ease: "Back.easeOut" });
+      if (this.levelIdx % 10 === 0) this.sectorIntro(sector);
       this.banner(L.hint);
 
       // --- input: drag back anywhere, release to fire
       this.input.on("pointerdown", (p, over) => {
-        if (over.length || this.moving || this.won || p.worldY < 0) return;
+        if (over.length || this.moving || this.won || this.levelsOpen || p.worldY < 0) return;
         this.aim = { ax: p.worldX, ay: p.worldY, cx: p.worldX, cy: p.worldY };
       });
       this.input.on("pointermove", (p) => { if (this.aim) { this.aim.cx = p.worldX; this.aim.cy = p.worldY; } });
@@ -289,6 +236,72 @@
     placeBall() {
       this.ball.setPosition(this.b.x, this.b.y); this.ballGlow.setPosition(this.b.x, this.b.y);
       this.idleRing.setPosition(this.b.x, this.b.y).setVisible(!this.moving && !this.won && !this.aim);
+    }
+
+    starsFor(strokes) { const d = strokes - this.L.par; return strokes === 1 || d < 0 ? 3 : d === 0 ? 2 : 1; }
+
+    drawBlackHole(p, i) {
+      const sz = p.r * 2 / 0.3 / 256 * 1.05;   // the disk art's core is 30% of its radius
+      const glow = this.add.image(p.x, p.y, "glow").setTint(0xff7a3a).setBlendMode("ADD").setAlpha(0.45).setScale((p.r * 9) / 256);
+      const disk = this.add.image(p.x, p.y, "bh_disk").setScale(sz).setBlendMode("ADD");
+      const disk2 = this.add.image(p.x, p.y, "bh_disk").setScale(sz * 0.82).setAlpha(0.6).setAngle(90).setBlendMode("ADD");
+      const core = this.add.image(p.x, p.y, "bh_core").setScale(sz);
+      this.tweens.add({ targets: disk, angle: 360, duration: 5000, repeat: -1 });
+      this.tweens.add({ targets: disk2, angle: 450, duration: 3200, repeat: -1 });
+      this.tweens.add({ targets: glow, alpha: 0.7, scale: glow.scale * 1.15, duration: 1300, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      [glow, disk, disk2, core].forEach((o) => { const s0 = o.scale; o.setScale(0); this.tweens.add({ targets: o, scale: s0, duration: 700, delay: 200 + i * 150, ease: "Back.easeOut" }); });
+      // dark ripples falling in show how far it reaches
+      const outer = p.r + (p.reach || PLANET_REACH) * 0.7;
+      this.time.addEvent({ delay: 1000, loop: true, startAt: i * 300, callback: () => {
+        const rp = this.add.image(p.x, p.y, "ripple").setTint(0xff8a4a).setAlpha(0).setScale((outer * 2) / 120).setBlendMode("ADD");
+        this.tweens.add({ targets: rp, scale: (p.r * 2) / 120, duration: 1500, ease: "Cubic.easeIn",
+          onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.3), onComplete: () => rp.destroy() });
+      } });
+    }
+
+    sectorIntro(sector) {
+      const n = Math.floor(this.levelIdx / 10) + 1;
+      const t1 = this.txt(W / 2, (H - HUD) / 2 - 18, "SECTOR " + n, 18, "#ffffff").setOrigin(0.5).setAlpha(0);
+      const t2 = this.txt(W / 2, (H - HUD) / 2 + 14, sector.name.toUpperCase(), 34, Phaser.Display.Color.IntegerToColor(SECTOR_TINT[this.L.sector]).rgba).setOrigin(0.5).setAlpha(0);
+      t2.setLetterSpacing && t2.setLetterSpacing(4);
+      this.tweens.chain({ targets: [t1, t2], tweens: [
+        { alpha: 1, duration: 600, delay: 300 }, { alpha: 1, duration: 1400 }, { alpha: 0, duration: 700 },
+      ], onComplete: () => { t1.destroy(); t2.destroy(); } });
+    }
+
+    showLevels() {
+      if (this.levelsOpen) return;
+      this.levelsOpen = true; this.aim = null; this.clearHint();
+      const layer = this.add.container(0, 0);
+      const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0.82).setInteractive();
+      layer.add(dim);
+      layer.add(this.txt(W / 2, -26, "CHOOSE A LEVEL", 22, "#ffffff").setOrigin(0.5));
+      layer.add(this.txt(W / 2, -4, "Stars " + progress.totalStars() + " / " + levels.length * 3, 13, "#c9cdf5").setOrigin(0.5));
+      const unlocked = progress.unlocked();
+      SECTORS.forEach((sec, si) => {
+        const y0 = 40 + si * 150, tint = SECTOR_TINT[si];
+        layer.add(this.txt(60, y0, "SECTOR " + (si + 1) + " · " + sec.name.toUpperCase(), 13, Phaser.Display.Color.IntegerToColor(tint).rgba).setOrigin(0, 0.5));
+        for (let k = 0; k < 10; k++) {
+          const i = si * 10 + k; if (i >= levels.length) break;
+          const x = 100 + k * 66, y = y0 + 56, open = i <= unlocked, cur = i === this.levelIdx;
+          const tile = this.add.container(x, y);
+          const bgR = this.add.rectangle(0, 0, 54, 64, open ? 0x1b1a4a : 0x0e0d24, 0.95).setStrokeStyle(cur ? 3 : 1.5, open ? tint : 0x3a3866, open ? 1 : 0.6);
+          tile.add(bgR);
+          tile.add(this.txt(0, -9, open ? String(i + 1) : "🔒", open ? 20 : 14, open ? "#ffffff" : "#555").setOrigin(0.5));
+          const st = progress.stars(i);
+          for (let j = 0; j < 3; j++) tile.add(this.add.image(-13 + j * 13, 18, "star").setScale(0.09).setTint(j < st ? 0xffd84a : 0x2a2860));
+          if (open) {
+            tile.setSize(54, 64).setInteractive({ useHandCursor: true });
+            tile.on("pointerover", () => this.tweens.add({ targets: tile, scale: 1.08, duration: 100 }));
+            tile.on("pointerout", () => this.tweens.add({ targets: tile, scale: 1, duration: 100 }));
+            tile.on("pointerdown", () => { this.sound.play("click", { volume: 0.6 }); this.scene.restart({ level: i }); });
+          }
+          layer.add(tile);
+        }
+      });
+      const close = this.button(W - 70, -26, "Close", "btn2", 0.34, () => { layer.destroy(); this.levelsOpen = false; });
+      layer.add(close);
+      layer.setAlpha(0); this.tweens.add({ targets: layer, alpha: 1, duration: 200 });
     }
 
     clearHint() {
@@ -397,7 +410,9 @@
       this.tweens.add({ targets: this.portal, scale: this.portal.scale * 1.35, duration: 220, yoyo: true, ease: "Quad.easeOut" });
       this.time.delayedCall(350, () => { this.sparkles.explode(30, hx, hy); this.burst.explode(40, hx, hy); this.cameras.main.flash(250, 180, 140, 255); });
 
-      this.totalStrokes += this.strokes;
+      const nStars = this.starsFor(this.strokes);
+      if (nStars > progress.stars(this.levelIdx)) store.set("gghd-stars-" + this.levelIdx, String(nStars));
+      if (this.levelIdx + 1 > progress.unlocked()) store.set("gghd-unlocked", String(Math.min(levels.length - 1, this.levelIdx + 1)));
       const key = "gghd-best-" + this.levelIdx, prev = parseInt(store.get(key) || "0", 10);
       const newBest = !prev || this.strokes < prev;
       if (newBest) store.set(key, String(this.strokes));
@@ -408,15 +423,15 @@
     showResult(newBest) {
       const L = this.L, s = this.strokes, diff = s - L.par, last = this.levelIdx === levels.length - 1;
       const label = s === 1 ? "Hole in one!" : diff < 0 ? "Under par!" : diff === 0 ? "Par!" : "+" + diff + " over par";
-      const nStars = diff <= -1 || s === 1 ? 3 : diff === 0 ? 2 : 1;
+      const nStars = this.starsFor(s);
       const cx = W / 2, cy = (H - HUD) / 2 - 10;
 
       const dim = this.add.rectangle(W / 2, (H - HUD) / 2, W, H + HUD, 0x05061a, 0).setInteractive();
       this.tweens.add({ targets: dim, fillAlpha: 0.55, duration: 300 });
       const box = this.add.container(cx, cy).setScale(0.6).setAlpha(0);
       box.add(this.add.image(0, 0, "panel").setScale(0.5, 0.62));
-      box.add(this.txt(0, -88, last ? "All levels done!" : label, 30, "#ffe37a").setOrigin(0.5));
-      const sub = last ? "Total: " + this.totalStrokes + " shots · last hole " + label.toLowerCase()
+      box.add(this.txt(0, -88, last ? "All " + levels.length + " holes done!" : label, 30, "#ffe37a").setOrigin(0.5));
+      const sub = last ? "Stars: " + progress.totalStars() + " / " + levels.length * 3 + " · last hole " + label.toLowerCase()
         : s + (s === 1 ? " shot" : " shots") + " · Par " + L.par + (newBest ? " · New best!" : "");
       box.add(this.txt(0, 30, sub, 16, "#c9cdf5").setOrigin(0.5));
       const stars = [];
@@ -435,14 +450,14 @@
         });
       });
       const go = () => {
+        if (last) { this.showLevels(); return; }
         this.cameras.main.fadeOut(300, 6, 7, 26);
         this.cameras.main.once("camerafadeoutcomplete", () => {
-          if (last) this.scene.restart({ level: 0, total: 0 });
-          else this.scene.restart({ level: this.levelIdx + 1, total: this.totalStrokes });
+          this.scene.restart({ level: this.levelIdx + 1 });
         });
       };
-      const b1 = this.button(cx + 66, cy + 80, last ? "Play again" : "Next level", "btn", 0.5, go);
-      const b2 = this.button(cx - 92, cy + 80, "Retry", "btn2", 0.38, () => this.scene.restart({ level: this.levelIdx, total: this.totalStrokes - this.strokes }));
+      const b1 = this.button(cx + 66, cy + 80, last ? "All levels" : "Next level", "btn", 0.5, go);
+      const b2 = this.button(cx - 92, cy + 80, "Retry", "btn2", 0.38, () => this.scene.restart({ level: this.levelIdx }));
       [b1, b2].forEach((b, i) => { b.setAlpha(0).y += 20; this.tweens.add({ targets: b, alpha: 1, y: b.y - 20, duration: 350, delay: 300 + i * 80, ease: "Back.easeOut" }); });
       this.tweens.add({ targets: b1, scale: 1.05, duration: 600, yoyo: true, repeat: -1, delay: 1400, ease: "Sine.easeInOut" });
     }
@@ -509,6 +524,6 @@
     render: { antialias: true, roundPixels: false },
     scene: [Preload, Play],
   });
-  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("700 20px Fredoka"), document.fonts.load("600 20px Fredoka")]).then(start, start);
+  if (document.fonts && document.fonts.load) document.fonts.load("20px Michroma").then(start, start);
   else start();
 })();
