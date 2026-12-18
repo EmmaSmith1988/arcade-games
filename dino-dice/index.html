@@ -118,7 +118,8 @@
   .infoline { display:flex; justify-content:center; gap:6px; font-size:13px; }
   .trinkets { display:flex; gap:8px; justify-content:center; min-height:64px; }
   .tr { width:58px; height:64px; border-radius:14px; background:linear-gradient(180deg,#24563f,#123323); border:2px solid #3f8f66; display:flex; align-items:center; justify-content:center; position:relative; touch-action:none; cursor:grab; }
-  .tr img { width:38px; height:38px; pointer-events:none; } .tr.r1 { border-color:#38bdf8; } .tr.r2 { border-color:#e879f9; box-shadow:0 0 12px rgba(232,121,249,.45); }
+  .tr img { width:38px; height:38px; pointer-events:none; filter:drop-shadow(0 0 2px rgba(255,255,255,.55)); }
+  .item .art img, .popt .pa img { filter:drop-shadow(0 0 2px rgba(255,255,255,.5)); } .tr.r1 { border-color:#38bdf8; } .tr.r2 { border-color:#e879f9; box-shadow:0 0 12px rgba(232,121,249,.45); }
   .tr .no { position:absolute; top:2px; left:5px; font-size:10px; font-weight:900; opacity:.6; }
   .tag { position:absolute; bottom:-6px; right:-6px; background:var(--amber); color:#3a1d00; font-size:10px; font-weight:900; border-radius:7px; padding:1px 5px; white-space:nowrap; }
   .tr.empty { border-style:dashed; opacity:.3; cursor:default; } .tr.off { filter:grayscale(1); opacity:.45; }
@@ -138,7 +139,8 @@
   .items { display:grid; grid-template-columns:repeat(2,1fr); gap:9px; } .items.three { grid-template-columns:repeat(3,1fr); }
   .item { position:relative; background:var(--panel); border:2px solid var(--line); border-radius:16px; padding:9px 7px; text-align:center; display:flex; flex-direction:column; gap:5px; align-items:center; }
   .item.r1 { border-color:#38bdf8; } .item.r2 { border-color:#e879f9; box-shadow:0 0 14px rgba(232,121,249,.3); }
-  .item .art { position:relative; height:46px; display:flex; align-items:center; } .item .art img { width:42px; height:42px; } .item .art .tag { bottom:-4px; right:-12px; }
+  .item .die .kb { top:-3px; right:-14px; }
+  .item .art { position:relative; height:46px; margin-top:8px; display:flex; align-items:center; } .item .art img { width:42px; height:42px; } .item .art .tag { bottom:-4px; right:-12px; }
   .item b { font-size:13.5px; line-height:1.2; } .item p { margin:0; font-size:11.5px; line-height:1.35; opacity:.92; flex:1; }
   .item.sold { opacity:.35; } .item .tagk { font-size:10px; font-weight:900; letter-spacing:.5px; color:#bbf7d0; }
   .item.pack { border-color:var(--amber); background:linear-gradient(180deg,#4a3410,rgba(14,38,27,.94)); }

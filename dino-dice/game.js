@@ -691,7 +691,7 @@
       else if (ty === "guide") { const id = pick(CHART_POOL); items.push({ type: ty, id, price: 4 }); }
       else items.push({ type: "basket", id: "basket", price: 10 });
     }
-    for (let k = 0; k < 2; k++) { const id = pick(["eggs", "amber", "fossils"]); items.push({ type: "pack", id, price: PACKS[id].price }); }
+    shuffle(["eggs", "amber", "fossils"]).slice(0, 2).forEach((id) => items.push({ type: "pack", id, price: PACKS[id].price }));   // two different packs
     return items;
   }
   function openShop() { S.shop = { items: genShop(), rerolls: 0 }; S.packOpen = null; S.screen = "shop"; autosave(); render(); }
@@ -906,7 +906,7 @@
     const card = (it, i) => {
       let art, name, desc, tag, r = 0;
       if (it.type === "trinket") { const t = TR[it.id]; art = ic(t.art) + (t.tag ? '<span class="tag">' + t.tag + "</span>" : ""); name = t.name; desc = trDesc(it.id); tag = "TRINKET"; r = t.r; }
-      else if (it.type === "newdie") { const K = KINDS[it.id]; art = dieMini(newDie(it.id)); name = K.name; desc = "Adds a new die to your bag. " + K.desc; tag = "+1 NEW DIE"; r = K.r; }
+      else if (it.type === "newdie") { const K = KINDS[it.id]; art = dieMini(newDie(it.id)); name = K.name; desc = "Adds a new die to your bag. " + K.desc; tag = "NEW DIE"; r = K.r; }
       else if (it.type === "upgrade") { const U = UPGRADES[it.id]; art = ic(U.art); name = U.name; desc = U.desc; tag = "DIE UPGRADE"; r = U.r; }
       else if (it.type === "guide") { const H = HANDS[it.id]; art = ic("open-book"); name = "Field Guide: " + H.name; desc = "Level up " + H.name + ": +" + H.lc + " Chips and +" + H.lm + " Mult."; tag = "FIELD GUIDE"; }
       else if (it.type === "pack") { const P = PACKS[it.id]; art = ic(P.art); name = P.name; desc = P.desc; tag = "PACK"; }
