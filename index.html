@@ -81,20 +81,20 @@
   <div class="chips" id="chips"></div>
   <div class="grid" id="grid"></div>
 </main>
-<footer>Made with plain HTML, JS and canvas. New games dropping soon.</footer>
+<footer>Made with plain HTML, JS and canvas. More games on the way.</footer>
 
 <script>
 // ---- To add a game: add an object here. Set href to its folder when it's ready. ----
-const DESC = {"dino-dice": "Escape from Amber Isle! A dinosaur dice roguelike with a story mode. Pick dice to make combos, calm five alpha dinosaurs, and collect over 200 trinkets, dice and upgrades along the way.", "gravity-golf": "Mini golf in space! Drag back and let go to sling your ball. Planets pull it off course, so bend your shot around them and drop it in the hole in as few strokes as you can. Asteroids, metal beams and black holes stand in your way across 30 levels in 3 sectors. Stuck? Tap Hint to see a winning shot.", "beat-dodger": "Coming soon: a rhythm-arcade game where you dodge obstacles in time with the beat.", "tiny-roguelike": "A card-battler climb up the spire. Choose a Knight, Rogue or Mage, build a deck of Basic, Rare and Ultra Rare cards, pick your path, and beat the Spire Lord. Hover enemies to see their next move.", "code-heist": "Coming soon: crack a series of hacking puzzles to pull off the ultimate digital heist.", "idle-diner": "An idle restaurant tycoon. Open stations, hire chefs, tap customers for tips and expand to new countries, each with its own look. It keeps earning while you are away.", "idle-compiler": "Coming soon: an idle game about writing code, shipping features and growing a tiny software empire."};
+const DESC = {"dino-dice": "Escape from Amber Isle! A dinosaur dice roguelike with a story mode. Pick dice to make combos, calm five alpha dinosaurs, and collect over 200 trinkets, dice and upgrades along the way.", "gravity-golf": "Mini golf in space! Drag back and let go to sling your ball. Planets pull it off course, so bend your shot around them and drop it in the hole in as few strokes as you can. Asteroids, metal beams and black holes stand in your way across 30 levels in 3 sectors. Stuck? Tap Hint to see a winning shot.", "beat-dodger": "A neon rhythm runner. Switch lanes to dodge walls and grab gems that land right on the beat. Three songs with music generated live, and it gets faster the longer you survive.", "tiny-roguelike": "A card-battler climb up the spire. Choose a Knight, Rogue or Mage, build a deck of Basic, Rare and Ultra Rare cards, pick your path, and beat the Spire Lord. Hover enemies to see their next move.", "code-heist": "Hack your way from a corner shop to the Federal Reserve. Rewire power circuits, crack secret codes and repeat signals before the alarm goes off, then spend your loot on gadgets.", "idle-diner": "An idle restaurant tycoon. Open stations, hire chefs, tap customers for tips and expand to new countries, each with its own look. It keeps earning while you are away.", "idle-compiler": "Tap to type code, hire interns, rubber ducks and quantum computers, squash bugs for bonuses, then take your company public for a permanent boost. Keeps coding while you are away."};
 const games = [
   { id:"gravity-golf", title:"Gravity Golf", tag:"Puzzle", tagline:"Sling your ball round planets and into the hole. 30 levels of cosmic mini golf.",
     href:"gravity-golf/", feat:true, art:"golf" },
-  { id:"dino-dice", title:"Dino Dice", tag:"Roguelike", href:"dino-dice/", isNew:true, emoji:"🦖", from:"#16a34a", to:"#14532d" },
-  { id:"beat-dodger",  title:"Beat Dodger",  tag:"Arcade",   emoji:"🎵", from:"#ff4fa3", to:"#7c3aed" },
+  { id:"dino-dice", title:"Dino Dice", tag:"Roguelike", href:"dino-dice/", emoji:"🦖", from:"#16a34a", to:"#14532d" },
+  { id:"beat-dodger",  title:"Beat Dodger",  tag:"Arcade",   href:"beat-dodger/", isNew:true, emoji:"🎵", from:"#ff4fa3", to:"#7c3aed" },
   { id:"tiny-roguelike", title:"Tiny Roguelike", tag:"Roguelike", href:"tiny-roguelike/", emoji:"🗡️", from:"#f59e0b", to:"#b91c1c" },
-  { id:"code-heist",   title:"Code Heist",   tag:"Puzzle",   emoji:"🤖", from:"#22d3ee", to:"#1d4ed8" },
+  { id:"code-heist",   title:"Code Heist",   tag:"Puzzle",   href:"code-heist/", isNew:true, emoji:"🔑", from:"#22d3ee", to:"#1d4ed8" },
   { id:"idle-diner", title:"Idle Diner", tag:"Idle", href:"idle-diner/", emoji:"🍔", from:"#fb923c", to:"#dc2626" },
-  { id:"idle-compiler", title:"Idle Compiler", tag:"Idle",   emoji:"⌨️", from:"#34d399", to:"#0f766e" },
+  { id:"idle-compiler", title:"Idle Compiler", tag:"Idle",   href:"idle-compiler/", isNew:true, emoji:"⌨️", from:"#34d399", to:"#0f766e" },
 ];
 
 function golfArt() {

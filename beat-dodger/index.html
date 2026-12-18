@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Beat Dodger</title>
+<link rel="icon" href="art/headphone.svg">
+<style>
+  @font-face { font-family:"Luckiest Guy"; src:url(../dino-dice/fonts/luckiest-guy.woff2) format("woff2"); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { margin:0; height:100%; background:#0b0420; color:#fdf4ff; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; touch-action:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .ui { position:fixed; inset:0; display:flex; flex-direction:column; pointer-events:none; }
+  .hud { display:flex; align-items:center; gap:8px; padding:10px 12px; font-weight:900; font-size:15px; text-shadow:0 0 8px #f0f; }
+  .hud .sp { flex:1; }
+  .pill { pointer-events:auto; background:rgba(20,6,40,.7); border:1px solid rgba(255,255,255,.2); border-radius:999px; padding:5px 11px; color:#fdf4ff; text-decoration:none; font:inherit; font-weight:900; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .pill img { width:18px; height:18px; }
+  .score { font-size:26px; font-family:"Luckiest Guy",system-ui; letter-spacing:1px; color:#fff; text-shadow:0 0 12px #22d3ee, 0 2px 0 #7e22ce; }
+  .combo { font-size:13px; color:#fde047; }
+  .lives img { width:22px; height:22px; margin-left:2px; filter:drop-shadow(0 0 6px #f43f5e); } .lives img.lost { filter:grayscale(1) opacity(.3); }
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:20px; background:radial-gradient(circle at 50% 30%, rgba(124,58,237,.35), rgba(8,2,20,.88) 70%); }
+  .screen.show { display:flex; }
+  h1 { margin:0; font-family:"Luckiest Guy",system-ui; font-size:clamp(3rem,15vw,5rem); line-height:.95; color:#fff; letter-spacing:2px; text-shadow:0 0 18px #ec4899, 0 0 40px #8b5cf6, 0 5px 0 #6d28d9; transform:rotate(-3deg); }
+  h1 span { display:block; color:#22d3ee; text-shadow:0 0 18px #22d3ee, 0 5px 0 #0e7490; }
+  h2 { margin:0; font-family:"Luckiest Guy",system-ui; font-size:2.4rem; letter-spacing:1px; color:#fde047; text-shadow:0 0 16px #f59e0b; }
+  p { margin:0; max-width:380px; line-height:1.5; opacity:.9; }
+  .songs { display:flex; flex-direction:column; gap:10px; width:min(360px,92vw); }
+  .song { display:flex; align-items:center; gap:12px; text-align:left; padding:12px 14px; border-radius:18px; border:2px solid var(--c); background:linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, #12062a), #12062a); color:#fff; font:inherit; cursor:pointer; box-shadow:0 0 18px color-mix(in srgb, var(--c) 45%, transparent); }
+  .song img { width:46px; height:46px; flex:none; } .song b { font-size:18px; display:block; } .song small { opacity:.8; } .song .best { margin-left:auto; text-align:right; font-weight:900; color:#fde047; font-size:13px; }
+  .song:active { transform:scale(.97); }
+  .btn { font:inherit; font-weight:900; font-size:18px; border:0; border-radius:16px; padding:14px 30px; cursor:pointer; color:#2e0640; background:linear-gradient(180deg,#f9a8d4,#ec4899); box-shadow:0 5px 0 #9d174d, 0 0 24px rgba(236,72,153,.6); }
+  .btn.alt { background:linear-gradient(180deg,#67e8f9,#06b6d4); box-shadow:0 5px 0 #0e7490, 0 0 24px rgba(34,211,238,.5); color:#042f3a; }
+  .btn:active { transform:translateY(3px); }
+  .how { font-size:14px; opacity:.85; display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+  .how span { display:flex; align-items:center; gap:6px; } .how img { width:22px; height:22px; }
+  a.back { color:#a5f3fc; font-weight:800; text-decoration:none; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; font-size:16px; text-align:left; background:rgba(20,6,40,.7); padding:14px 18px; border-radius:16px; border:1px solid rgba(255,255,255,.15); }
+  .stats b { text-align:right; color:#fde047; }
+  .newbest { color:#4ade80; font-weight:900; animation:pulse .8s infinite alternate; } @keyframes pulse { to { transform:scale(1.1); } }
+  .row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  #tap { position:fixed; left:50%; bottom:16%; transform:translateX(-50%); font-weight:900; opacity:.7; font-size:14px; pointer-events:none; transition:opacity 1s; opacity:0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui" id="hud" style="display:none">
+  <div class="hud"><button class="pill" id="pause"><img src="art/pause-button.svg" alt="">Pause</button><span class="sp"></span>
+    <div style="text-align:center"><div class="score" id="score">0</div><div class="combo" id="combo"></div></div><span class="sp"></span><span class="lives" id="lives"></span></div>
+</div>
+<div id="tap">Tap left / right (or ← →) to switch lanes</div>
+<div class="screen show" id="title">
+  <h1>BEAT<span>DODGER</span></h1>
+  <p>Dodge the walls, grab the gems, and ride the beat. Everything lands right on the music!</p>
+  <div class="how"><span><img src="art/left-arrow.svg" alt=""><img src="art/right-arrow.svg" alt=""> Switch lanes</span><span><img src="art/gem-stone.svg" alt=""> Gems = combo</span><span><img src="art/red-heart.svg" alt=""> 3 lives</span></div>
+  <div class="songs" id="songs"></div>
+  <div class="row"><button class="pill" id="mute"><img src="art/speaker-high-volume.svg" alt="">Sound on</button></div>
+  <a class="back" href="../">← Back to Arcade</a>
+</div>
+<div class="screen" id="paused"><h2>Paused</h2><div class="row"><button class="btn" id="resume">Resume</button><button class="btn alt" id="quit">Quit</button></div></div>
+<div class="screen" id="over"><h2 id="overT">Game Over</h2><div class="stats" id="stats"></div><div id="nb"></div>
+  <div class="row"><button class="btn" id="again">Play again</button><button class="btn alt" id="menu">Songs</button></div><a class="back" href="../">← Back to Arcade</a></div>
+<script src="game.js"></script>
+</body>
+</html>

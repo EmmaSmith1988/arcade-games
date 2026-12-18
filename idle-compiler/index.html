@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idle Compiler</title>
+<link rel="icon" href="art/laptop.svg">
+<style>
+  @font-face { font-family:"Luckiest Guy"; src:url(../dino-dice/fonts/luckiest-guy.woff2) format("woff2"); }
+  :root { --bg:#1c1a2e; --wood:#8b5a2b; --wood2:#6b4320; --panel:#26233d; --panel2:#322e52; --acc:#7c5cff; --acc2:#a78bfa; --gold:#fbbf24; --green:#4ade80; --text:#f5f3ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { background:radial-gradient(800px 500px at 50% -100px, #3b2f7a, transparent 70%), linear-gradient(#1c1a2e, #141224); min-height:100vh; }
+  #app { max-width:560px; margin:0 auto; padding:8px 10px 30px; display:flex; flex-direction:column; gap:10px; }
+  .top { display:flex; align-items:center; gap:8px; }
+  .top a, .pill { color:var(--text); text-decoration:none; background:var(--panel2); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:5px 11px; font:inherit; font-weight:800; font-size:13px; cursor:pointer; display:inline-flex; gap:5px; align-items:center; white-space:nowrap; }
+  .top .sp { flex:1; } img.ic { width:1.3em; height:1.3em; vertical-align:-.3em; }
+  h1 { margin:0; white-space:nowrap; font-family:"Luckiest Guy",system-ui; font-size:clamp(17px,5.4vw,24px); letter-spacing:1px; color:#fff; text-shadow:0 3px 0 #4c1d95; }
+  .bank { text-align:center; }
+  .lines { font-family:"Luckiest Guy",system-ui; font-size:clamp(2rem,10vw,2.8rem); color:#fff; text-shadow:0 0 18px rgba(124,92,255,.8), 0 3px 0 #4c1d95; line-height:1; }
+  .lines small { font-size:.45em; color:var(--acc2); }
+  .lps { font-weight:800; color:var(--acc2); font-size:14px; margin-top:4px; }
+  .buff { display:inline-block; margin-top:4px; background:#f59e0b; color:#2b1600; font-weight:900; font-size:12px; border-radius:8px; padding:2px 8px; animation:glow 1s infinite alternate; } @keyframes glow { to { box-shadow:0 0 14px #fbbf24; } }
+  /* desk */
+  .desk { position:relative; padding:12px 12px 0; border-radius:20px; background:linear-gradient(180deg,#2c2650,#221e3d); border:1px solid rgba(255,255,255,.08); overflow:hidden; }
+  .monitor { position:relative; background:#0d0b19; border:10px solid #3a3550; border-radius:14px; height:190px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 0 40px rgba(124,92,255,.15); }
+  .monitor .bar { position:relative; z-index:2; height:18px; background:#1a1730; display:flex; gap:5px; align-items:center; padding:0 7px; font-size:10px; color:#8b85b5; }
+  .monitor .bar i { width:8px; height:8px; border-radius:50%; display:inline-block; } .monitor .bar span { margin-left:6px; }
+  .code { font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:12px; line-height:1.55; padding:6px 10px; white-space:pre; color:#e2e8f0; position:absolute; left:0; right:0; bottom:0; }
+  .code .ln { color:#4b4670; display:inline-block; width:24px; text-align:right; margin-right:10px; }
+  .k { color:#c084fc; } .s { color:#86efac; } .n { color:#fdba74; } .c { color:#6b7280; font-style:italic; } .f { color:#7dd3fc; }
+  .cursor { display:inline-block; width:7px; height:13px; background:#a78bfa; vertical-align:-2px; animation:blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity:0; } }
+  .stand { width:70px; height:16px; margin:0 auto; background:linear-gradient(#3a3550,#2a2640); clip-path:polygon(20% 0,80% 0,100% 100%,0 100%); }
+  .props { position:absolute; bottom:6px; width:100%; display:flex; justify-content:space-between; padding:0 16px; pointer-events:none; }
+  .props img { width:38px; height:38px; filter:drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
+  .tabletop { height:14px; background:linear-gradient(var(--wood),var(--wood2)); margin:0 -12px; }
+  .bug { position:absolute; width:46px; height:46px; z-index:5; cursor:pointer; transition:left 10s linear, top 10s linear; filter:drop-shadow(0 0 8px #fde047); }
+  .bug img { width:100%; height:100%; animation:wiggle .25s infinite alternate; } @keyframes wiggle { from { transform:rotate(-12deg); } to { transform:rotate(12deg); } }
+  /* key */
+  .keyrow { display:flex; justify-content:center; padding:4px 0 2px; }
+  .key { position:relative; width:min(330px,88vw); height:84px; border:0; border-radius:18px; cursor:pointer; font:inherit; color:#2a1e5c; font-family:"Luckiest Guy",system-ui; font-size:28px; letter-spacing:2px;
+    background:linear-gradient(180deg,#ffffff,#e4dcff 70%,#cfc2ff); box-shadow:0 10px 0 #7c5cff, 0 14px 22px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.08); transition:transform .05s, box-shadow .05s; }
+  .key small { display:block; font-family:system-ui; font-size:12px; letter-spacing:0; font-weight:800; color:#6d5bd0; }
+  .key:active, .key.press { transform:translateY(8px); box-shadow:0 2px 0 #7c5cff, 0 4px 8px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.08); }
+  .float { position:fixed; pointer-events:none; font-weight:900; color:#fff; text-shadow:0 0 8px #7c5cff, 0 2px 2px #000; animation:up 1s forwards; z-index:50; transform:translateX(-50%); }
+  @keyframes up { to { opacity:0; margin-top:-70px; } }
+  /* tabs */
+  .tabs { display:flex; gap:6px; position:sticky; top:0; z-index:10; background:#17152a; padding:6px 0; }
+  .tab { flex:1; font:inherit; font-weight:900; font-size:14px; padding:10px 4px; border-radius:12px; border:0; cursor:pointer; color:var(--text); background:var(--panel); position:relative; }
+  .tab.on { background:var(--acc); box-shadow:0 4px 0 #4c1d95; } .tab .dot { position:absolute; top:4px; right:8px; width:9px; height:9px; border-radius:50%; background:#f43f5e; box-shadow:0 0 6px #f43f5e; }
+  .bulk { display:flex; gap:6px; justify-content:flex-end; font-size:12px; font-weight:800; align-items:center; }
+  .bulk button { font:inherit; border:0; border-radius:8px; padding:4px 10px; background:var(--panel); color:var(--text); cursor:pointer; } .bulk button.on { background:var(--acc2); color:#1c1a2e; }
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; align-items:center; gap:10px; background:var(--panel); border:2px solid rgba(255,255,255,.06); border-radius:16px; padding:8px 10px; }
+  .row.locked { opacity:.45; } .row .av { position:relative; width:52px; height:52px; flex:none; border-radius:14px; background:var(--panel2); display:flex; align-items:center; justify-content:center; }
+  .row .av img { width:40px; height:40px; } .row .cnt { position:absolute; bottom:-6px; right:-6px; background:var(--acc); color:#fff; font-weight:900; font-size:12px; border-radius:8px; padding:1px 6px; }
+  .row .info { flex:1; min-width:0; } .row b { font-size:15px; } .row small { display:block; font-size:12px; opacity:.8; line-height:1.35; }
+  .buy { flex:none; min-width:92px; font:inherit; font-weight:900; font-size:13px; border:0; border-radius:12px; padding:9px 8px; cursor:pointer; color:#1a1240; background:linear-gradient(180deg,#c4b5fd,#8b5cf6); box-shadow:0 4px 0 #5b21b6; line-height:1.15; }
+  .buy small { display:block; font-size:10.5px; opacity:.8; } .buy:active { transform:translateY(3px); box-shadow:0 1px 0 #5b21b6; }
+  .buy:disabled { background:#3a3656; color:#8580a8; box-shadow:0 4px 0 #29253f; cursor:default; transform:none; }
+  .ipo { background:linear-gradient(135deg,#2d2552,#3b1f4a); border:2px solid var(--gold); border-radius:18px; padding:16px; text-align:center; display:flex; flex-direction:column; gap:10px; }
+  .ipo .big { font-family:"Luckiest Guy",system-ui; font-size:34px; color:var(--gold); } .ipo p { margin:0; line-height:1.5; }
+  .gobtn { font:inherit; font-weight:900; font-size:17px; border:0; border-radius:14px; padding:13px; cursor:pointer; color:#2b1600; background:linear-gradient(180deg,#fde68a,#f59e0b); box-shadow:0 5px 0 #b45309; }
+  .gobtn:disabled { background:#3a3656; color:#8580a8; box-shadow:0 5px 0 #29253f; }
+  .stats { font-size:12.5px; opacity:.75; text-align:center; line-height:1.6; }
+  #modal { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; background:rgba(8,6,20,.82); padding:18px; }
+  #modal.show { display:flex; }
+  .mbox { width:100%; max-width:380px; max-height:90vh; overflow:auto; background:var(--panel); border:2px solid var(--acc2); border-radius:20px; padding:20px; text-align:center; animation:pop .25s; }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } }
+  .mbox .art img { width:70px; height:70px; } .mbox h3 { margin:6px 0; font-size:22px; } .mbox p { margin:6px 0; line-height:1.5; font-size:14px; }
+  .mbtns { display:flex; gap:10px; margin-top:14px; } .mbtns button { flex:1; }
+  .ghost { font:inherit; font-weight:900; border:0; border-radius:14px; padding:13px; cursor:pointer; color:var(--text); background:var(--panel2); }
+  .help { text-align:left; font-size:14px; line-height:1.5; } .help div { display:flex; gap:10px; margin:8px 0; } .help img { width:30px; height:30px; flex:none; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%) translateY(100px); background:var(--panel2); border:1px solid var(--acc2); padding:10px 16px; border-radius:14px; font-size:14px; max-width:90%; text-align:center; transition:transform .3s; z-index:95; pointer-events:none; }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><a href="../">← Arcade</a><span class="sp"></span><h1>IDLE COMPILER</h1><span class="sp"></span><button class="pill" id="helpBtn">❓ Help</button></div>
+  <div class="bank"><div class="lines" id="lines">0</div><div class="lps" id="lps"></div><div id="buff"></div></div>
+  <div class="desk" id="desk">
+    <div class="monitor"><div class="bar"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><span id="file">main.js</span></div><div class="code" id="code"></div></div>
+    <div class="stand"></div>
+    <div class="props"><img src="art/hot-beverage.svg" alt=""><img src="art/potted-plant.svg" alt=""></div>
+    <div class="tabletop"></div>
+  </div>
+  <div class="keyrow"><button class="key" id="key">TYPE!<small id="perClick">+1 line per tap</small></button></div>
+  <div class="tabs"><button class="tab on" data-tab="team">Team</button><button class="tab" data-tab="up">Upgrades</button><button class="tab" data-tab="ipo">IPO</button></div>
+  <div id="panel"></div>
+  <div class="stats" id="stats"></div>
+</div>
+<div id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+<script src="game.js"></script>
+</body>
+</html>
