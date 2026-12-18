@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dino Dice: Escape from Amber Isle</title>
 <link rel="icon" href="art/t-rex.svg">
+<link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family:"Luckiest Guy"; src:url(fonts/luckiest-guy.woff2) format("woff2"); font-display:block; }
   :root { --bg:#0b1f16; --panel:rgba(14,38,27,.92); --panel2:#1b4a35; --line:#2f7a55; --amber:#f5a524; --amberl:#fde68a; --amberd:#a85b06; --chip:#38bdf8; --mult:#f87171; --text:#fbf6e9; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   html { background:var(--bg); } body { margin:0; color:var(--text); font-family:"Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -29,6 +31,9 @@
   .center p { margin:0; max-width:440px; line-height:1.5; background:rgba(8,24,17,.6); padding:8px 12px; border-radius:12px; }
   .center p.small { font-size:13px; opacity:.85; background:none; padding:0; }
   .title h1 { font-size:clamp(2.8rem,13vw,4.4rem); line-height:.9; letter-spacing:2px; color:var(--amberl); -webkit-text-stroke:2px #5a2d06; text-shadow:0 5px 0 #5a2d06, 0 0 30px rgba(245,165,36,.6); }
+  .dlogo { width:min(330px,88vw); margin-top:-6px; filter:drop-shadow(0 3px 0 #2b1606) drop-shadow(0 0 10px rgba(0,0,0,.35)); overflow:visible; }
+  .mascot { position:relative; width:190px; height:190px; } .mascot .rex { width:190px; height:190px; overflow:visible; animation:stomp 2.6s ease-in-out infinite; transform-origin:50% 100%; filter:drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+  .mascot .ld img { position:absolute; width:54px; height:54px; left:-14px; bottom:6px; animation:spin 4s ease-in-out infinite; filter:drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
   .subt { font-weight:900; letter-spacing:4px; font-size:14px; color:#bbf7d0; text-transform:uppercase; text-shadow:0 2px 4px #000; margin-top:-4px; }
   .logo { position:relative; width:220px; height:150px; }
   .logo img { position:absolute; filter:drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
@@ -45,6 +50,7 @@
   .btn.blue { background:linear-gradient(180deg,#7dd3fc,#0ea5e9); box-shadow:0 4px 0 #0369a1, 0 8px 16px rgba(0,0,0,.35); color:#04283f; }
   .btn.red { background:linear-gradient(180deg,#fca5a5,#ef4444); box-shadow:0 4px 0 #991b1b; color:#3b0606; }
   .btn.ghost { background:var(--panel2); color:var(--text); box-shadow:0 4px 0 #0c2418; }
+  .btn.btn:disabled { background:#2a4a3a; color:#7fa592; box-shadow:0 4px 0 #15291f; cursor:default; transform:none; } .btn:disabled img { filter:grayscale(1) opacity(.6); }
   .btn.sm { padding:7px 14px; font-size:13px; border-radius:10px; }
   .linkbtn { background:none; border:0; color:#bbf7d0; font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; padding:2px; }
   .rules { text-align:left; font-size:14px; line-height:1.5; padding-left:20px; margin:8px 0; }

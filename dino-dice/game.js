@@ -451,6 +451,68 @@
   const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : String(n));
   const say = (s) => String(s).replace(/\{name\}/g, esc(S.G ? S.G.name : "Ranger"));
 
+
+  // ---------------------------------------------------------------- title lettering & mascot (original art)
+  // Letters use the Luckiest Guy font (Apache 2.0), dressed up with spikes, spots and footprints.
+  const ADV = { D: 58.3, I: 29.8, N: 70.4, O: 63.8, C: 51.5, E: 47.9 };
+  const FOOT = "M0 14C-7 14-9 7-6 2L-14-10C-16-14-12-17-9-14L-3-5-3-16C-3-21 3-21 3-16L3-5 9-14C12-17 16-14 14-10L6 2C9 7 7 14 0 14Z";
+  function dinoLogo() {
+    const CAP = 70, rows = [
+      [["D", "#5a3412", { foot: 1 }], ["I", "#8f6d16", { top: 3, left: 1, spots: 1 }], ["N", "#1f5a17", { left: 1, spots: 1, top: 2 }], ["O", "#2f9a22", { round: 1, foot: 1 }]],
+      [["D", "#2f9a22", { top: 4, foot: 1 }], ["I", "#5a3412", { left: 1, spots: 1, top: 3 }], ["C", "#8f6d16", { round: 1, spots: 1 }], ["E", "#1f5a17", { left: 1, top: 3, spots: 1 }]],
+    ];
+    const GAP = 12, W = 300;
+    let defs = "", body = "", n = 0;
+    rows.forEach((row, ri) => {
+      const total = row.reduce((s, [c]) => s + ADV[c], 0) + GAP * (row.length - 1);
+      let x = (W - total) / 2;
+      const base = 100 + ri * 112;
+      row.forEach(([c, col, o]) => {
+        const w = ADV[c], top = base - CAP, id = "lc" + n++;
+        let back = "";
+        if (o.top) for (let k = 0; k < o.top; k++) { const cx = x + w * (0.22 + (0.56 * k) / Math.max(1, o.top - 1)) * (o.top === 1 ? 1 : 1), h = 13 + ((k * 7) % 3) * 4; back += '<path d="M' + (cx - 6).toFixed(1) + " " + (top + 4) + " L" + cx.toFixed(1) + " " + (top - h) + " L" + (cx + 6).toFixed(1) + " " + (top + 4) + 'Z"/>'; }
+        if (o.left) for (let k = 0; k < 5; k++) { const cy = top + 8 + k * 13; back += '<path d="M' + (x + 4) + " " + (cy - 5) + " L" + (x - 11) + " " + (cy + 1) + " L" + (x + 4) + " " + (cy + 7) + 'Z"/>'; }
+        if (o.round) { const cx = x + w / 2, cy = base - CAP / 2, rr = CAP / 2 + 3; for (let a = (c === "C" ? 75 : 30); a <= 210; a += 30) { const t = (a * Math.PI) / 180, t1 = t - 0.2, t2 = t + 0.2;
+          back += '<path d="M' + (cx + Math.cos(t1) * rr).toFixed(1) + " " + (cy - Math.sin(t1) * rr).toFixed(1) + " L" + (cx + Math.cos(t) * (rr + 13)).toFixed(1) + " " + (cy - Math.sin(t) * (rr + 13)).toFixed(1) + " L" + (cx + Math.cos(t2) * rr).toFixed(1) + " " + (cy - Math.sin(t2) * rr).toFixed(1) + 'Z"/>'; } }
+        const txt = '<text x="' + x.toFixed(1) + '" y="' + base + '">' + c + "</text>";
+        defs += '<clipPath id="' + id + '">' + txt + "</clipPath>";
+        let deco = "", fill = "";
+        if (o.foot) fill = '<ellipse cx="' + (x + w / 2).toFixed(1) + '" cy="' + (base - CAP / 2) + '" rx="' + (w * 0.3).toFixed(1) + '" ry="' + (CAP * 0.33).toFixed(1) + '" fill="' + col + '"/>';   // fill the letter's hole so the footprint sits on solid colour
+        let foot = "";
+        if (o.foot) foot = '<path fill="#fbf3dc" transform="translate(' + (x + w / 2).toFixed(1) + " " + (base - CAP / 2 + 2) + ') rotate(-15) scale(1.05)" d="' + FOOT + '"/>';
+        if (o.spots) [[0.35, 0.22, 4, 5.5], [0.6, 0.45, 3.5, 4.5], [0.3, 0.68, 5, 4], [0.62, 0.82, 3, 3.5], [0.45, 0.58, 2.5, 3]].forEach(([fx, fy, rx, ry]) => { deco += '<ellipse cx="' + (x + w * fx).toFixed(1) + '" cy="' + (top + CAP * fy).toFixed(1) + '" rx="' + rx + '" ry="' + ry + '"/>'; });
+        body += '<g fill="' + col + '">' + back + '</g><text x="' + x.toFixed(1) + '" y="' + base + '" fill="' + col + '" stroke="#fbf3dc" stroke-width="6" paint-order="stroke" stroke-linejoin="round">' + c + "</text>" + fill + foot +
+          '<g fill="#fbf3dc" clip-path="url(#' + id + ')">' + deco + "</g>";
+        x += w + GAP;
+      });
+    });
+    return '<svg class="dlogo" viewBox="0 0 ' + W + ' 222" xmlns="http://www.w3.org/2000/svg" font-family="Luckiest Guy" font-size="100"><defs>' + defs + "</defs>" + body + "</svg>";
+  }
+  // A friendly cartoon T-rex (original drawing).
+  function cartoonRex() {
+    const O = 'stroke="#1d2b12" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+    const spikes = [[118, 66, 28], [128, 88, 35], [138, 110, 40], [149, 132, 45], [162, 152, 52], [177, 168, 60], [192, 180, 68]].map(([x, y, a]) =>
+      '<path transform="translate(' + x + " " + y + ") rotate(" + a + ')" d="M-9 4 L0 -16 L9 4Z" fill="#5fa8e0" ' + O + "/>").join("");
+    return '<svg class="rex" viewBox="0 0 230 240" xmlns="http://www.w3.org/2000/svg">' +
+      '<ellipse cx="120" cy="232" rx="78" ry="7" fill="rgba(0,0,0,.25)"/>' + spikes +
+      '<path d="M135 128 C170 150 200 172 224 196 C200 200 168 200 140 200Z" fill="#8bc34a" ' + O + "/>" +
+      '<path d="M150 185 C160 205 168 218 176 226 L144 228 C140 214 136 200 138 190Z" fill="#6fa83a" ' + O + "/>" +
+      '<path d="M96 78 C124 80 146 112 156 146 C164 172 160 196 140 206 L96 210 C72 204 66 170 70 136 C73 110 80 88 96 78Z" fill="#8bc34a" ' + O + "/>" +
+      '<path d="M92 104 C80 130 80 172 100 206 L124 206 C104 176 98 140 106 110Z" fill="#fbf6e2"/>' +
+      '<path d="M96 166 C80 178 84 206 92 228 L136 228 C140 214 154 192 148 174 C140 160 110 156 96 166Z" fill="#8bc34a" ' + O + "/>" +
+      '<path d="M104 184 C112 180 122 182 128 190" fill="none" ' + O + ' stroke-width="3"/>' +
+      '<path d="M94 228 l7 -8 6 8 6 -8 6 8Z" fill="#fff" ' + O + ' stroke-width="2.5"/>' +
+      [[126, 104, 6, 4], [138, 124, 4, 3], [118, 92, 3, 2.5], [146, 140, 5, 3.5]].map(([x, y, rx, ry]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="#4caf50"/>').join("") +
+      '<path d="M8 58 C2 34 20 12 52 10 C82 8 106 18 116 40 C124 58 118 80 104 90 C88 100 58 100 36 94 C18 88 12 76 8 58Z" fill="#8bc34a" ' + O + "/>" +
+      '<path d="M18 70 C40 86 80 84 108 70" fill="none" ' + O + ' stroke-width="3.5"/>' +
+      '<path d="M30 76 l4 8 4 -7Z M62 82 l4 8 4 -8Z M88 78 l4 8 3 -9Z" fill="#fff" ' + O + ' stroke-width="2"/>' +
+      '<ellipse cx="26" cy="40" rx="5" ry="6.5" fill="#1d2b12" transform="rotate(-20 26 40)"/>' +
+      '<ellipse cx="88" cy="32" rx="13" ry="14" fill="#fff" ' + O + '/><circle cx="84" cy="34" r="5.5" fill="#1d2b12"/><circle cx="82" cy="32" r="2" fill="#fff"/>' +
+      '<path d="M74 18 C82 12 96 12 102 20" fill="none" ' + O + ' stroke-width="3.5"/>' +
+      '<path d="M74 112 C62 112 56 122 60 130 C64 136 72 132 74 126" fill="#8bc34a" ' + O + ' stroke-width="3.5"/><path d="M56 126 l-5 4 6 2Z M60 132 l-3 6 6 -1Z" fill="#fff" ' + O + ' stroke-width="2"/>' +
+      '<path d="M96 118 C86 116 80 126 84 134 C88 140 96 136 98 130" fill="#8bc34a" ' + O + ' stroke-width="3.5"/><path d="M80 130 l-5 4 6 2Z M84 136 l-3 6 6 -1Z" fill="#fff" ' + O + ' stroke-width="2"/>' +
+      "</svg>";
+  }
   // ---------------------------------------------------------------- background art
   const PAL = [
     { sky: ["#8ed9cf", "#f8e7b4"], far: "#5c9a7f", mid: "#2f6b4f", near: "#173e2c", sun: "#fff3c4", mist: "#ffffff" },
@@ -801,7 +863,7 @@
       '</table><div class="mbtns"><button class="btn" data-act="close">Close</button></div>');
   }
   function credits() {
-    modal("<h3>Credits</h3><p>Game by you and Claude.</p><p>Item and character art: <b>Fluent Emoji</b> by Microsoft (MIT licence).</p><p>Dinosaur silhouettes: <b>game-icons.net</b> by Delapouite, Lorc and others (CC BY 3.0).</p><div class=\"mbtns\"><button class=\"btn\" data-act=\"close\">Close</button></div>");
+    modal("<h3>Credits</h3><p>Game by you and Claude.</p><p>Item and character art: <b>Fluent Emoji</b> by Microsoft (MIT licence).</p><p>Dinosaur silhouettes: <b>game-icons.net</b> by Delapouite, Lorc and others (CC BY 3.0).</p><p>Title font: <b>Luckiest Guy</b> by Astigmatic (Apache 2.0). Title lettering and the T-rex mascot are original drawings.</p><div class=\"mbtns\"><button class=\"btn\" data-act=\"close\">Close</button></div>");
   }
 
   // ---------------------------------------------------------------- rendering
@@ -863,8 +925,8 @@
   }
   function titleHtml() {
     const sv = store.get(SAVE);
-    return '<div class="center title"><div class="logo"><span class="lr">' + ic("t-rex") + '</span><span class="ld">' + ic("game-die") + '</span><span class="le">' + ic("egg") + "</span></div>" +
-      "<h1>DINO DICE</h1><div class=\"subt\">Escape from Amber Isle</div><p>The dinosaurs of Prehistoria Park have broken loose! Roll the ancient Fossil Dice to calm them and recover the five Heartstone shards.</p>" +
+    return '<div class="center title"><div class="mascot">' + cartoonRex() + '<span class="ld">' + ic("game-die") + "</span></div>" + dinoLogo() +
+      "<div class=\"subt\">Escape from Amber Isle</div><p>The dinosaurs of Prehistoria Park have broken loose! Roll the ancient Fossil Dice to calm them and recover the five Heartstone shards.</p>" +
       (sv ? '<button class="btn" data-act="continue">Continue (' + (sv.G.mode === "story" ? "Story" : "Quick Run") + ", Chapter " + (sv.G.ch + 1) + ")</button>" : "") +
       '<button class="btn' + (sv ? " ghost" : "") + '" data-act="newstory">' + ic("open-book") + ' New Story</button><button class="btn blue" data-act="quick">' + ic("high-voltage") + " Quick Run (no story)</button>" +
       (S.best ? '<p class="small">Best: chapter ' + Math.min(5, Math.floor(S.best) + (S.best >= 5 ? 0 : 1)) + (S.best >= 5 ? " cleared!" : " reached") + "</p>" : "") +
