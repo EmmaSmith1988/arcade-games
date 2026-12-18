@@ -492,15 +492,16 @@
   function setBg(pi) { if (pi === curBg) return; curBg = pi; $("bg").innerHTML = bgSvg(pi); }
 
   // ---------------------------------------------------------------- encounter logic
-  function drawHand() {
-    const R = S.R, n = handSize(), hand = [];
+  // Fills the hand up to the hand size from the bag. `keep` = dice that stay on the table from the last hand.
+  function drawHand(keep) {
+    const R = S.R, n = handSize(), hand = (keep || []).slice();
     while (hand.length < n) {
       if (!R.pile.length) R.pile = shuffle(S.G.bag.filter((d) => !hand.includes(d)));
       if (!R.pile.length) break;
       hand.push(R.pile.pop());
     }
     R.hand = hand; R.held.clear(); R.rolled = false; R.usedThisHand = 0;
-    const feathers = hand.filter((d) => d.kind === "feather").length;
+    const feathers = hand.slice((keep || []).length).filter((d) => d.kind === "feather").length;
     R.rerolls += feathers;
     if (feathers) toast(ic("feather") + " Feather Die: +" + feathers + " reroll" + (feathers > 1 ? "s" : ""));
   }
@@ -579,8 +580,10 @@
     if (R.hands <= 0) { R.over = true; return runLost(); }
     R.handNo++;
     $("hname").textContent = "Rolling..."; $("cch").textContent = "0"; $("cml").textContent = "0";
-    drawHand(); drawDice(); paintHud();
-    rollDice(R.hand.map((_, i) => i));
+    // Dice you didn't pick stay on the table showing the same number. Picked dice are used up and replaced.
+    const keep = R.hand.filter((_, i) => !R.held.has(i));
+    drawHand(keep); drawDice(); paintHud();
+    rollDice(R.hand.map((_, i) => i).slice(keep.length));
   }
 
   function encounterWon() {
@@ -676,10 +679,11 @@
   const CHART_POOL = ["high", "pair", "pair", "twopair", "three", "three", "straight", "fullhouse", "bigstraight", "four", "five"];
   function genShop() {
     const g = S.G, items = [], used = new Set();
-    const types = ["trinket", "trinket", "trinket", "newdie", "newdie", "upgrade", "upgrade", "guide"];
+    // Slot 1 is always a new die for your bag, slot 2 always a trinket, slot 3 is random.
+    const types = ["trinket", "trinket", "newdie", "upgrade", "upgrade", "guide"];
     if (g.handSize < 7) types.push("basket");
     for (let k = 0; k < 3; k++) {
-      let ty = pick(types);
+      let ty = k === 0 ? "newdie" : k === 1 ? "trinket" : pick(types);
       if (ty === "basket" && items.some((i) => i.type === "basket")) ty = "upgrade";
       if (ty === "trinket") { const id = pickTrinket(used); used.add(id); items.push({ type: ty, id, price: TR[id].price }); }
       else if (ty === "newdie") { const id = pickKind(used); used.add(id); items.push({ type: ty, id, price: PRICE_R[KINDS[id].r] }); }
@@ -863,7 +867,7 @@
       '<input id="pname" maxlength="16" placeholder="Your name" autocomplete="off"><button class="btn" data-act="begin">Begin the adventure ' + ic("footprints") + '</button><button class="linkbtn" data-act="title">Back</button></div>';
   }
   function rulesHtml() {
-    return '<ul class="rules"><li>Each hand you draw ' + 5 + " dice from your bag (it starts with 8) and roll them.</li><li><b>Tap up to 5 dice</b> to pick them. Reroll the others, or score the ones you picked.</li>" +
+    return '<ul class="rules"><li>Each hand you draw ' + 5 + " dice from your bag (it starts with 8) and roll them.</li><li><b>Tap up to 5 dice</b> to pick them. Reroll the others, or score the ones you picked.</li><li>Dice you don't pick stay on the table, showing the same number, for your next hand. Picked dice are used up, so you can pick bad dice alongside your combo to get rid of them.</li>" +
       '<li>Your combo sets <b class="cc">Chips</b> × <b class="mm">Mult</b>. Dice in the combo add their pips as chips. Picked dice outside the combo are played but score nothing.</li>' +
       "<li>Reach each dinosaur's Calm target before you run out of hands. Your rerolls are shared across every hand of an encounter, so spend them wisely!</li><li>At the Supply Jeep, buy trinkets, new dice, upgrades for dice you own, and packs.</li><li>Trinkets trigger left to right. Drag them to reorder.</li></ul>";
   }
@@ -902,7 +906,7 @@
     const card = (it, i) => {
       let art, name, desc, tag, r = 0;
       if (it.type === "trinket") { const t = TR[it.id]; art = ic(t.art) + (t.tag ? '<span class="tag">' + t.tag + "</span>" : ""); name = t.name; desc = trDesc(it.id); tag = "TRINKET"; r = t.r; }
-      else if (it.type === "newdie") { const K = KINDS[it.id]; art = dieMini(newDie(it.id)); name = K.name; desc = K.desc; tag = "NEW DIE"; r = K.r; }
+      else if (it.type === "newdie") { const K = KINDS[it.id]; art = dieMini(newDie(it.id)); name = K.name; desc = "Adds a new die to your bag. " + K.desc; tag = "+1 NEW DIE"; r = K.r; }
       else if (it.type === "upgrade") { const U = UPGRADES[it.id]; art = ic(U.art); name = U.name; desc = U.desc; tag = "DIE UPGRADE"; r = U.r; }
       else if (it.type === "guide") { const H = HANDS[it.id]; art = ic("open-book"); name = "Field Guide: " + H.name; desc = "Level up " + H.name + ": +" + H.lc + " Chips and +" + H.lm + " Mult."; tag = "FIELD GUIDE"; }
       else if (it.type === "pack") { const P = PACKS[it.id]; art = ic(P.art); name = P.name; desc = P.desc; tag = "PACK"; }
