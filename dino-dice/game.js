@@ -91,7 +91,7 @@
     fossil:    { name: "Fossil Die", art: "spiral-shell", r: 1, col: ["#fef3c7", "#a16207", "#3b1d06"], desc: "+5 extra Chips per pip (a 6 gives +30).", fx: (d, v) => ({ c: 5 * v }) },
     sauropod:  { name: "Sleepy Sauropod Die", art: "sauropod", r: 2, col: ["#d1fae5", "#059669", "#022c22"], desc: "If it stays in your hand (not picked) when you score: ×1.5 Mult.", held: () => ({ x: 1.5 }) },
     crystal:   { name: "Crystal Die", art: "gem-stone", r: 2, col: ["#e0f2fe", "#818cf8", "#1e1b4b"], desc: "×2 Mult when it scores, but a 1 in 4 chance to shatter afterwards.", fx: () => ({ x: 2 }) },
-    feather:   { name: "Feather Die", art: "feather", r: 1, col: ["#ecfeff", "#06b6d4", "#083344"], desc: "+1 reroll whenever it is drawn into your hand." },
+    feather:   { name: "Feather Die", art: "feather", r: 1, col: ["#ecfeff", "#06b6d4", "#083344"], desc: "+1 reroll for this encounter whenever it is drawn into your hand." },
     tooth:     { name: "Sharp Tooth Die", art: "tooth", r: 0, col: ["#ffffff", "#cbd5e1", "#7f1d1d"], desc: "+6 Mult if it shows an even number.", fx: (d, v) => (v % 2 === 0 ? { m: 6 } : null) },
     spike:     { name: "Stego Spike Die", art: "cactus", r: 0, col: ["#bbf7d0", "#ea580c", "#1f2937"], desc: "+40 Chips if it shows a 5 or 6.", fx: (d, v) => (v >= 5 ? { c: 40 } : null) },
     compy:     { name: "Compy Die", art: "paw-prints", r: 0, col: ["#ecfccb", "#65a30d", "#1a2e05"], desc: "+8 Mult if it shows a 1 or 2.", fx: (d, v) => (v <= 2 ? { m: 8 } : null) },
@@ -182,14 +182,14 @@
     claw:      { name: "Sharp Claw", art: "dagger", tag: "+M", r: 0, desc: "+4 Mult.", fx: () => ({ m: 4 }) },
     bigclaw:   { name: "Big Claw", art: "axe", tag: "+M", r: 1, desc: "+9 Mult.", fx: () => ({ m: 9 }) },
     roar:      { name: "Mighty Roar", art: "high-voltage", tag: "+M", r: 2, desc: "+15 Mult.", fx: () => ({ m: 15 }) },
-    coconut:   { name: "Coconut Stash", art: "coconut", r: 0, desc: "+3 Mult for every reroll you have left.", fx: (q) => (q.rerollsLeft ? { m: 3 * q.rerollsLeft } : null) },
+    coconut:   { name: "Coconut Stash", art: "coconut", r: 0, desc: "+3 Mult for every reroll you have left this encounter.", fx: (q) => (q.rerollsLeft ? { m: 3 * q.rerollsLeft } : null) },
     hoard:     { name: "Amber Hoard", art: "money-bag", r: 1, desc: "+1 Mult for every 4 coins you hold.", fx: (q) => (q.money >= 4 ? { m: Math.floor(q.money / 4) } : null) },
     pebble:    { name: "Shiny Pebble", art: "rock", r: 0, desc: "+1 coin every time you score a hand.", fx: () => ({ g: 1 }) },
     binoc:     { name: "Binoculars", art: "telescope", tag: "×", r: 1, desc: "×2 Mult on the first hand of each encounter.", fx: (q) => (q.handNo === 1 ? { x: 2 } : null) },
     last:      { name: "Last Stand", art: "hourglass-done", tag: "×", r: 2, desc: "×3 Mult on your final hand of an encounter.", fx: (q) => (q.last ? { x: 3 } : null) },
     crown:     { name: "Rex Crown", art: "crown", tag: "×", r: 2, desc: "×1.4 Mult. Always.", fx: () => ({ x: 1.4 }) },
     parkmap:   { name: "Park Map", art: "world-map", r: 1, desc: "+1 hand every encounter.", p: { hands: 1 } },
-    lookout:   { name: "Pterodactyl Lookout", art: "eagle", r: 1, desc: "+1 reroll every hand.", p: { rerolls: 1 } },
+    lookout:   { name: "Pterodactyl Lookout", art: "eagle", r: 1, desc: "+2 rerolls every encounter.", p: { rerolls: 2 } },
     goldtooth: { name: "Gold Tooth", art: "tooth", r: 0, desc: "+3 coins at the end of every encounter.", p: { endRound: 3 } },
     patient:   { name: "Patient Hunter", art: "alarm-clock", tag: "×", r: 1, desc: "×2 Mult if you didn't reroll this hand.", fx: (q) => (q.rerollsUsed === 0 ? { x: 2 } : null) },
     rally:     { name: "Boomerang", art: "boomerang", r: 0, desc: "+8 Chips for every reroll used this encounter.", fx: (q) => (q.roundRerolls ? { c: 8 * q.roundRerolls } : null) },
@@ -233,8 +233,8 @@
     mutiny: { desc: "Sickle has snatched your first trinket. It won't trigger.", mutiny: true },
     honk:   { desc: "Her deafening honk costs you 1 hand.", h: -1 },
     stubborn: { desc: "Only hands of 3 or more dice impress him. Smaller hands score 0.", minPlay: 3 },
-    storm:  { desc: "Her shrieks shake your aim: 1 fewer reroll each hand.", rr: -1 },
-    tyrant: { desc: "Base Mult of every hand is halved, and 1 fewer reroll each hand.", halve: true, rr: -1 },
+    storm:  { desc: "Her shrieks shake your aim: 1 fewer reroll this encounter.", rr: -1 },
+    tyrant: { desc: "Base Mult of every hand is halved, and 1 fewer reroll this encounter.", halve: true, rr: -1 },
   };
   const CHAPTERS = [
     { area: "Welcome to Prehistoria", place: "Visitor Centre Ruins", pal: 0,
@@ -285,7 +285,7 @@
         ["pip", "Mweep!"], ["narr", "Pip, now taller than the gate, nuzzles you goodbye. Amber Isle is safe, thanks to you, {name}."]] },
   ];
   const ENC_NAME = ["Encounter", "Big Encounter", "Boss"];
-  const BASE = [225, 620, 1700, 4200, 9000];
+  const BASE = [210, 560, 1500, 3700, 8000];
   const ENC_MUL = [1, 1.5, 2], ENC_PAY = [3, 4, 5];
   const target = (ch, b) => Math.round((BASE[ch] * ENC_MUL[b]) / 5) * 5;
   const STEPS = ["e0", "event", "e1", "e2"];       // per chapter: encounter, event, big encounter, boss
@@ -343,7 +343,8 @@
   const foe = () => ch().foes[S.G.enc];
   const bossFx = () => (S.R && S.R.boss ? BOSSFX[S.R.boss] : {});
   const handsMax = () => 4 + pass("hands") + (bossFx().h || 0);
-  const rerollsMax = () => Math.max(0, 2 + pass("rerolls") + (bossFx().rr || 0));
+  // Rerolls are a pool shared by every hand in an encounter (they do not reset after scoring).
+  const rerollsMax = () => Math.max(0, 3 + pass("rerolls") + (bossFx().rr || 0));
   const handSize = () => Math.min(8, S.G.handSize + pass("handSize"));
   function saveBest(n) { if (n > S.best) { S.best = n; store.set(BEST, n); } }
 
@@ -500,13 +501,13 @@
     }
     R.hand = hand; R.held.clear(); R.rolled = false; R.usedThisHand = 0;
     const feathers = hand.filter((d) => d.kind === "feather").length;
-    R.rerolls = rerollsMax() + feathers;
+    R.rerolls += feathers;
     if (feathers) toast(ic("feather") + " Feather Die: +" + feathers + " reroll" + (feathers > 1 ? "s" : ""));
   }
   function startEncounter() {
     const g = S.G, b = g.enc, f = foe();
     S.R = { target: target(g.ch, b), score: 0, boss: f.fx || null, handNo: 1, held: new Set(), hand: [], pile: shuffle(g.bag.slice()), rolled: false, busy: false, over: false, hands: 0, rerolls: 0, usedThisHand: 0, usedRound: 0 };
-    S.R.hands = handsMax();
+    S.R.hands = handsMax(); S.R.rerolls = rerollsMax();
     drawHand();
     S.screen = "play"; render();
     rollDice(S.R.hand.map((_, i) => i));
@@ -806,7 +807,7 @@
   }
   function paintHud() {
     if ($("mon")) $("mon").innerHTML = cash(S.G.money);
-    if (S.R && $("hl")) { $("hl").innerHTML = ic("raised-hand") + " Hands " + S.R.hands; $("rl").innerHTML = ic("game-die") + " Rerolls " + S.R.rerolls; }
+    if (S.R && $("hl")) { $("hl").innerHTML = ic("raised-hand") + " Hands " + S.R.hands; $("rl").innerHTML = ic("game-die") + " Rerolls left " + S.R.rerolls; }
   }
   function paintTarget() {
     const R = S.R;
@@ -824,7 +825,7 @@
   function paintBtns() {
     const R = S.R; if (!R || !$("rr")) return;
     $("rr").disabled = R.busy || R.over || R.rerolls < 1 || R.held.size >= R.hand.length || !R.rolled;
-    $("rr").textContent = "Reroll others (" + R.rerolls + ")";
+    $("rr").textContent = "Reroll others (" + R.rerolls + " left)";
     $("sc").disabled = R.busy || R.over || !R.rolled || !R.held.size;
     paintHud();
   }
@@ -864,7 +865,7 @@
   function rulesHtml() {
     return '<ul class="rules"><li>Each hand you draw ' + 5 + " dice from your bag (it starts with 8) and roll them.</li><li><b>Tap up to 5 dice</b> to pick them. Reroll the others, or score the ones you picked.</li>" +
       '<li>Your combo sets <b class="cc">Chips</b> × <b class="mm">Mult</b>. Dice in the combo add their pips as chips. Picked dice outside the combo are played but score nothing.</li>' +
-      "<li>Reach each dinosaur's Calm target before you run out of hands.</li><li>At the Supply Jeep, buy trinkets, new dice, upgrades for dice you own, and packs.</li><li>Trinkets trigger left to right. Drag them to reorder.</li></ul>";
+      "<li>Reach each dinosaur's Calm target before you run out of hands. Your rerolls are shared across every hand of an encounter, so spend them wisely!</li><li>At the Supply Jeep, buy trinkets, new dice, upgrades for dice you own, and packs.</li><li>Trinkets trigger left to right. Drag them to reorder.</li></ul>";
   }
   function mapHtml() {
     const g = S.G, C = ch();
