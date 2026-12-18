@@ -6,7 +6,10 @@
   // ---------------------------------------------------------------- game rules (same numbers as the classic version)
   const W = 800, H = 500, HUD = 60;          // play field is 800x500; a 60px HUD strip sits above it
   const BALL_R = 7, HOLE_R = 15;
-  const DT = 1 / 120, DRAG = 0.25, MAX_PULL = 140, POWER = 4.2, GRAV = 3e6, MAX_FLIGHT = 10;
+  const DT = 1 / 120, DRAG = 0.5, MAX_PULL = 140, POWER = 4.2, GRAV = 3e6, MAX_FLIGHT = 7;
+  // Easier than the classic: the hole pulls the ball in when it's close, and a slow ball brakes hard instead of drifting.
+  const HOLE_PULL = 2800, HOLE_PULL_R = 110, HOLE_DAMP = 4;   // pull strength at the hole, reach (px), extra damping near it
+  const SETTLE_SPEED = 150, SETTLE_DRAG = 2.6, STOP_SPEED = 20;
   const ZOOM = 2;                             // render at 2x so art stays sharp on phones and retina screens
 
   const levels = [
@@ -27,7 +30,7 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
   };
 
-  // Shared physics step (identical maths to the classic game). Returns "ok" | "crash" | "hole"; sets b.bounced.
+  // Shared physics step (the classic game's maths plus the hole pull and settle braking). Returns "ok" | "crash" | "hole"; sets b.bounced.
   function step(b, L) {
     b.bounced = false;
     for (const p of L.planets) {
@@ -37,7 +40,13 @@
       const a = (GRAV * m) / (d2 + 400);
       b.vx += (a * dx / d) * DT; b.vy += (a * dy / d) * DT;
     }
-    const f = 1 - DRAG * DT; b.vx *= f; b.vy *= f;
+    const hx0 = L.hole[0] - b.x, hy0 = L.hole[1] - b.y, hd = Math.hypot(hx0, hy0);
+    if (hd < HOLE_PULL_R && hd > 0.01) {
+      const k = 1 - hd / HOLE_PULL_R, damp = 1 - HOLE_DAMP * k * DT;
+      b.vx += (HOLE_PULL * k * hx0 / hd) * DT; b.vy += (HOLE_PULL * k * hy0 / hd) * DT;
+      b.vx *= damp; b.vy *= damp;
+    }
+    const f = 1 - (Math.hypot(b.vx, b.vy) < SETTLE_SPEED ? SETTLE_DRAG : DRAG) * DT; b.vx *= f; b.vy *= f;
     b.x += b.vx * DT; b.y += b.vy * DT;
     if (b.x < BALL_R) { b.x = BALL_R; b.vx = Math.abs(b.vx) * 0.8; b.bounced = true; }
     if (b.x > W - BALL_R) { b.x = W - BALL_R; b.vx = -Math.abs(b.vx) * 0.8; b.bounced = true; }
@@ -136,6 +145,13 @@
       this.portal = this.add.image(hx, hy, "portal").setScale((HOLE_R * 2 * 2.2) / 128);
       this.tweens.add({ targets: this.portal, angle: -360, duration: 4000, repeat: -1 });
       this.tweens.add({ targets: this.portalGlow, scale: 0.5, alpha: 0.5, duration: 1100, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      // pull zone: purple ripples flowing into the portal show how close is "close enough"
+      this.time.addEvent({ delay: 1100, loop: true, callback: () => {
+        if (this.won) return;
+        const rp = this.add.image(hx, hy, "ripple").setTint(0xb38bff).setAlpha(0).setScale((HOLE_PULL_R * 2) / 120).setBlendMode("ADD");
+        this.tweens.add({ targets: rp, scale: (HOLE_R * 2) / 120, duration: 1600, ease: "Quad.easeIn",
+          onUpdate: (tw) => rp.setAlpha(Math.sin(tw.progress * Math.PI) * 0.3), onComplete: () => rp.destroy() });
+      } });
       this.flag = this.add.sprite(hx + HOLE_R - 3, hy - 4, "flag").setOrigin(8 / 64, 94 / 96).setScale(0.5).play("wave");
 
       // --- particles
@@ -343,7 +359,7 @@
           if (res === "crash") { this.crash(); break; }
           if (res === "hole") { this.win(); break; }
           if (this.flightT > MAX_FLIGHT) { this.returnToRest(); break; }
-          if (this.flightT > 0.5 && Math.hypot(this.b.vx, this.b.vy) < 10) {
+          if (this.flightT > 0.5 && Math.hypot(this.b.vx, this.b.vy) < STOP_SPEED) {
             this.b.vx = this.b.vy = 0; this.moving = false; this.rest = { x: this.b.x, y: this.b.y }; this.trail.stop();
           }
         }
