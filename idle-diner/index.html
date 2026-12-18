@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Idle Diner</title>
 <style>
+  /* no-double-tap-zoom: fast taps never zoom the page */
+  html, body, button, a, [data-act] { touch-action: manipulation; }
   :root { --bg:#150d1f; --panel:#231733; --orange:#fb923c; --accl:#fdba74; --accd:#b45309; --glow1:rgba(251,146,60,.22); --glow2:rgba(167,139,250,.18); --sky:#3b2457; --fl1:#5b3a2a; --fl2:#4a2e22; --red:#ef4444; --gold:#fbbf24; --green:#34d399; --purple:#a78bfa; --text:#fdf4ea; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   html, body { margin:0; background:var(--bg); transition:background .8s; color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -134,5 +136,6 @@
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 <script src="game.js"></script>
+<script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});</script>
 </body>
 </html>

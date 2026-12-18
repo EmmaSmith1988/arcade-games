@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Code Heist</title>
 <link rel="icon" href="art/old-key.svg">
 <style>
+  /* no-double-tap-zoom: fast taps never zoom the page */
+  html, body, button, a, [data-act] { touch-action: manipulation; }
   @font-face { font-family:"Luckiest Guy"; src:url(../dino-dice/fonts/luckiest-guy.woff2) format("woff2"); }
   :root { --bg:#050b0f; --panel:#0c1a20; --panel2:#12262e; --line:#1f4652; --neon:#22f5b5; --cyan:#22d3ee; --red:#ff4d6d; --gold:#fbbf24; --text:#e6fff7; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
@@ -97,5 +99,6 @@
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 <script src="game.js"></script>
+<script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});</script>
 </body>
 </html>

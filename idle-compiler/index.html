@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Idle Compiler</title>
 <link rel="icon" href="art/laptop.svg">
 <style>
+  /* no-double-tap-zoom: fast taps never zoom the page */
+  html, body, button, a, [data-act] { touch-action: manipulation; }
   @font-face { font-family:"Luckiest Guy"; src:url(../dino-dice/fonts/luckiest-guy.woff2) format("woff2"); }
   :root { --bg:#1c1a2e; --wood:#8b5a2b; --wood2:#6b4320; --panel:#26233d; --panel2:#322e52; --acc:#7c5cff; --acc2:#a78bfa; --gold:#fbbf24; --green:#4ade80; --text:#f5f3ff; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
@@ -93,5 +95,6 @@
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 <script src="game.js"></script>
+<script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});</script>
 </body>
 </html>

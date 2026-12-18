@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Arcade - free browser games</title>
 <style>
+  /* no-double-tap-zoom: fast taps never zoom the page */
+  html, body, button, a, [data-act] { touch-action: manipulation; }
   :root { --bg:#0d0a1f; --panel:#181433; --pink:#ff4fa3; --purple:#8b5cf6; --cyan:#22d3ee; --text:#ecebff; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -152,5 +154,6 @@ document.getElementById("rand").addEventListener("click", () => {
 });
 buildChips(); render();
 </script>
+<script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});</script>
 </body>
 </html>

@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dino Dice: Escape from Amber Isle</title>
 <link rel="icon" href="art/t-rex.svg">
 <link rel="preload" href="fonts/luckiest-guy.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* no-double-tap-zoom: fast taps never zoom the page */
+  html, body, button, a, [data-act] { touch-action: manipulation; }
   @font-face { font-family:"Luckiest Guy"; src:url(fonts/luckiest-guy.woff2) format("woff2"); font-display:block; }
   :root { --bg:#0b1f16; --panel:rgba(14,38,27,.92); --panel2:#1b4a35; --line:#2f7a55; --amber:#f5a524; --amberl:#fde68a; --amberd:#a85b06; --chip:#38bdf8; --mult:#f87171; --text:#fbf6e9; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
@@ -191,5 +193,6 @@
 <div id="toast"></div>
 <script src="art.js"></script>
 <script src="game.js"></script>
+<script>["gesturestart","gesturechange"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});</script>
 </body>
 </html>
