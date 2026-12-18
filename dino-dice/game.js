@@ -876,7 +876,7 @@
   const trinketsHtml = () => '<div class="trinkets" id="trs">' + trinketBar() + '</div><div class="trhint">Trinkets trigger left → right · drag to reorder · tap for info</div>';
   function hudHtml() {
     const g = S.G;
-    return '<div class="hud"><a href="../" class="pill" title="Back to arcade">' + ic("t-rex") + "</a><span class=\"pill\">Ch " + (g.ch + 1) + '/5</span><span class="pill shards">' +
+    return '<div class="hud"><a href="../" class="pill back" title="Back to the arcade">← Arcade</a><span class="pill chpill">Ch ' + (g.ch + 1) + '/5</span><span class="pill shards">' +
       [0, 1, 2, 3, 4].map((k) => '<i class="' + (k < g.bosses ? "got" : "") + '">' + ic("gem-stone") + "</i>").join("") + '</span><span class="sp"></span><button class="pill pb" data-act="bag">' + ic("backpack") + '</button><button class="pill pb" data-act="hands">' + ic("scroll") + '</button><span class="pill gold" id="mon">' + cash(g.money) + "</span></div>";
   }
   function paintHud() {
@@ -925,7 +925,7 @@
   }
   function titleHtml() {
     const sv = store.get(SAVE);
-    return '<div class="center title"><div class="mascot">' + cartoonRex() + '<span class="ld">' + ic("game-die") + "</span></div>" + dinoLogo() +
+    return '<a href="../" class="pill back arcade">← Back to Arcade</a><div class="center title"><div class="mascot">' + cartoonRex() + '<span class="ld">' + ic("game-die") + "</span></div>" + dinoLogo() +
       "<div class=\"subt\">Escape from Amber Isle</div><p>The dinosaurs of Prehistoria Park have broken loose! Roll the ancient Fossil Dice to calm them and recover the five Heartstone shards.</p>" +
       (sv ? '<button class="btn" data-act="continue">Continue (' + (sv.G.mode === "story" ? "Story" : "Quick Run") + ", Chapter " + (sv.G.ch + 1) + ")</button>" : "") +
       '<button class="btn' + (sv ? " ghost" : "") + '" data-act="newstory">' + ic("open-book") + ' New Story</button><button class="btn blue" data-act="quick">' + ic("high-voltage") + " Quick Run (no story)</button>" +
@@ -994,11 +994,11 @@
   function overHtml() {
     const g = S.G, ck = g.mode === "story" && store.get(CKPT);
     return '<div class="center"><div class="bigart">' + ic("skull") + "</div><h1 class=\"h1s\">Overwhelmed!</h1><p>" + esc(g.name) + ", the dinosaurs got the better of you in <b>Chapter " + (g.ch + 1) + "</b>, against " + foe().name + ".</p>" +
-      (ck ? '<button class="btn" data-act="retry">Try Chapter ' + (ck.ch + 1) + " again</button>" : "") + '<button class="btn ' + (ck ? "ghost" : "") + '" data-act="title">Back to title</button></div>';
+      (ck ? '<button class="btn" data-act="retry">Try Chapter ' + (ck.ch + 1) + " again</button>" : "") + '<button class="btn ' + (ck ? "ghost" : "") + '" data-act="title">Back to title</button><a href="../" class="linkbtn">← Back to Arcade</a></div>';
   }
   function winHtml() {
     return '<div class="center"><div class="logo">' + ic("sauropod", "pipwin") + ic("gem-stone", "gemwin") + '</div><h1 class="h1s">Amber Isle is safe!</h1><p>All five Heartstone shards are home and every dinosaur is calm. Thank you, <b>' + esc(S.G.name) + "</b>!</p><p class=\"small\">Final dice bag: " + S.G.bag.length + " dice, " + S.G.trinkets.length + " trinkets.</p>" +
-      '<button class="btn" data-act="title">Back to title</button></div>';
+      '<button class="btn" data-act="title">Back to title</button><a href="../" class="linkbtn">← Back to Arcade</a></div>';
   }
 
   function render() {

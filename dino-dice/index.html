@@ -10,8 +10,8 @@
   @font-face { font-family:"Luckiest Guy"; src:url(fonts/luckiest-guy.woff2) format("woff2"); font-display:block; }
   :root { --bg:#0b1f16; --panel:rgba(14,38,27,.92); --panel2:#1b4a35; --line:#2f7a55; --amber:#f5a524; --amberl:#fde68a; --amberd:#a85b06; --chip:#38bdf8; --mult:#f87171; --text:#fbf6e9; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
-  html { background:var(--bg); } body { margin:0; color:var(--text); font-family:"Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif; }
-  #bg { position:fixed; inset:0; width:100%; height:100%; z-index:-1; }
+  html { background:var(--bg); } body { margin:0; position:relative; min-height:100vh; min-height:100dvh; color:var(--text); font-family:"Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif; }
+  #bg { position:absolute; top:0; left:0; width:100%; height:100%; z-index:-1; }   /* scrolls with the page */
   .sway { animation:sway 5s ease-in-out infinite alternate; } @keyframes sway { from { transform:rotate(-3deg); } to { transform:rotate(3deg); } }
   .mist { animation:drift 14s ease-in-out infinite alternate; } @keyframes drift { from { transform:translateX(-30px); } to { transform:translateX(30px); } }
   .neck { animation:neck 9s ease-in-out infinite alternate; transform-origin:262px 452px; } @keyframes neck { to { transform:rotate(-4deg); } }
@@ -34,6 +34,11 @@
   .dlogo { width:min(330px,88vw); margin-top:-6px; filter:drop-shadow(0 3px 0 #2b1606) drop-shadow(0 0 10px rgba(0,0,0,.35)); overflow:visible; }
   .mascot { position:relative; width:190px; height:190px; } .mascot .rex { width:190px; height:190px; overflow:visible; animation:stomp 2.6s ease-in-out infinite; transform-origin:50% 100%; filter:drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
   .mascot .ld img { position:absolute; width:54px; height:54px; left:-14px; bottom:6px; animation:spin 4s ease-in-out infinite; filter:drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
+  .arcade { position:absolute; top:10px; left:10px; z-index:5; }
+  .pill.back { font-size:12px; padding:4px 9px; }
+  .hud { gap:4px; } .hud .pill { padding:4px 7px; } .hud .shards { padding:4px 5px; } .hud .shards i img { width:12px; height:12px; }
+  @media (max-width:420px) { .hud .chpill { display:none; } }
+  @media (max-height:760px) { .mascot, .mascot .rex { width:140px; height:140px; } .mascot .ld img { width:42px; height:42px; } .dlogo { width:min(280px,80vw); } .title { gap:8px; } .title p { font-size:14px; } }
   .subt { font-weight:900; letter-spacing:4px; font-size:14px; color:#bbf7d0; text-transform:uppercase; text-shadow:0 2px 4px #000; margin-top:-4px; }
   .logo { position:relative; width:220px; height:150px; }
   .logo img { position:absolute; filter:drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
