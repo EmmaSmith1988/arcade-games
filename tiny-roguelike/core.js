@@ -175,7 +175,7 @@ function music(scene, on) {
   if (on && !META.mute) { if (!m.isPlaying) m.play(); } else if (m.isPlaying) m.stop();
 }
 // painted art: hero/enemy keys that have a hand-painted still image, and where each painted backdrop's floor begins
-const ART = { knight: "hero_knight", ninja: "hero_ninja", pirate: "hero_pirate" };
+const ART = { knight: "hero_knight", ninja: "hero_ninja", pirate: "hero_pirate", slime: "slime", bat: "bat", skull: "skull", skeleton: "skeleton", zombie: "zombie", ghost: "ghost", wailer: "wailer", gravemaw: "gravemaw" };
 const BG_SEAM = { bg_crypt: 474 / 941 };
 const SEAM_Y = 340;   // where a painted floor's back edge sits on screen (when the crop allows)
 function bgImage(scene, key, dim = 0) {
