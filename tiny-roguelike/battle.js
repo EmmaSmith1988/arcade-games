@@ -1,7 +1,7 @@
 // Tiny Roguelike: The Ember Delve - battle scene
 "use strict";
 const STATUS_ORDER = ["might", "thorns", "powder", "parrot", "mark", "bleed", "exposed", "shaken", "regen", "rage"];
-const GY = 404;               // ground line for every fighter
+let GY = 404;                 // ground line for every fighter (set per backdrop)
 const HAND_SIDE = 205;        // space kept clear left/right of the hand
 
 function spriteMeta(scene, key) { return scene.cache.json.get("sprites")[key]; }
@@ -15,7 +15,8 @@ class Battle extends Base {
     this._ended = false; this._counted = false;
     if (!RUN.battle) this.setup(data);
     const S = (this.S = RUN.battle);
-    bgImage(this, act.bg, 0);
+    const bg = bgImage(this, act.bg, 0);
+    GY = bg.seamY !== undefined ? Math.round(clamp(bg.seamY + 62, 395, 428)) : 404;
     const shade = this.add.graphics();
     shade.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.75, 0.75).fillRect(0, H - 300, W, 300);
     music(this, true);
@@ -30,7 +31,7 @@ class Battle extends Base {
     this.layoutHand(true);
     this.setupInput();
     this.refresh();
-    if (S.phase === "start") { S.phase = "player"; this.introBanner(); this.time.delayedCall(S.kind === "boss" ? 1300 : 700, () => this.startTurn()); }
+    if (S.phase === "start") { S.phase = "player"; this.introBanner(); this.time.delayedCall(S.kind === "boss" ? 1600 : 1050, () => this.startTurn()); }
     else if (S.phase === "enemy") this.time.delayedCall(300, () => this.enemyPhase(S.ei || 0));
     else if (S.phase === "won") this.time.delayedCall(300, () => this.win());
     else if (S.phase === "lost") this.time.delayedCall(300, () => this.lose());
@@ -74,16 +75,25 @@ class Battle extends Base {
     return W * (0.54 + e.slot * 0.155);
   }
   makeUnitView(u) {
-    const meta = spriteMeta(this, u.key), bb = meta.bb;
-    const size = Math.max(bb[2] - bb[0], (bb[3] - bb[1]) * 1.05);
-    const target = u.hero ? 232 : clamp(200 * u.scale, 110, 310);
-    const s = target / size;
+    const art = !!ART[u.key];
+    let bb, s;
+    if (art) { const t = this.textures.get("art_" + u.key).getSourceImage(); bb = [0, 0, t.width, t.height]; s = artScale(this, u.key, u.hero ? 245 : clamp(215 * u.scale, 120, 320)); }
+    else {
+      bb = spriteMeta(this, u.key).bb;
+      const size = Math.max(bb[2] - bb[0], (bb[3] - bb[1]) * 1.05);
+      s = (u.hero ? 232 : clamp(200 * u.scale, 110, 310)) / size;
+    }
     const x = u.hero ? this.W * 0.2 : this.enemyX(u);
     const lift = u.fly ? 36 : 0;
-    const v = { u, x, s, top: GY - lift - (bb[3] - bb[1]) * s, cont: this.add.container(x, GY) };
-    v.shadow = this.add.ellipse(0, 4, (bb[2] - bb[0]) * s * 0.8, 22, 0x000000, 0.45);
-    v.sprite = this.add.sprite(0, -lift, u.key + "_idle").setOrigin(0.5 + ((bb[0] + bb[2]) / 2 - 128) / 256, bb[3] / 256).setScale(s);
-    v.sprite.play(u.key + "_idle"); v.sprite.anims.setProgress(rnd());
+    const v = { u, x, s, art, top: GY - lift - (bb[3] - bb[1]) * s, cont: this.add.container(x, GY) };
+    v.shadow = this.add.ellipse(0, 2, Math.min(200, (bb[2] - bb[0]) * s * 0.72), 20, 0x000000, 0.5);
+    if (art) {
+      v.sprite = this.add.image(0, -lift, "art_" + u.key).setOrigin(0.5, 1).setScale(s);
+      this.tweens.add({ targets: v.sprite, scaleY: s * 1.025, scaleX: s * 0.992, yoyo: true, repeat: -1, duration: 1100 + rnd() * 300, ease: "Sine.InOut" });
+    } else {
+      v.sprite = this.add.sprite(0, -lift, u.key + "_idle").setOrigin(0.5 + ((bb[0] + bb[2]) / 2 - 128) / 256, bb[3] / 256).setScale(s);
+      v.sprite.play(u.key + "_idle"); v.sprite.anims.setProgress(rnd());
+    }
     if (u.fly) this.tweens.add({ targets: v.sprite, y: -lift - 12, yoyo: true, repeat: -1, duration: 1300 + rnd() * 400, ease: "Sine.InOut" });
     v.cont.add([v.shadow, v.sprite]);
     // hp bar
@@ -420,7 +430,8 @@ class Battle extends Base {
     this.time.delayedCall(delay + 120, () => {
       sfx(this, u.boss || u.elite ? "big_kill" : "kill", 0.6);
       v.intent && v.intent.removeAll(true);
-      v.sprite.stop(); v.sprite.play(u.key + "_death");
+      if (v.art) this.tweens.add({ targets: v.sprite, angle: 75, y: v.sprite.y + 10, duration: 450, ease: "Quad.In" });
+      else { v.sprite.stop(); v.sprite.play(u.key + "_death"); }
       this.tweens.add({ targets: [v.bar, v.hpT, v.guardC, v.stat, v.shadow], alpha: 0, duration: 300 });
       this.tweens.add({ targets: v.sprite, alpha: 0, delay: 650, duration: 450 });
       this.sparks(v.x, (v.top + GY) / 2, 0xffffff, 26);
@@ -451,14 +462,15 @@ class Battle extends Base {
     const v = this.views.get(u.id); if (u.dead && u.hp <= 0 && !u.hero) return;
     v.sprite.setTintFill(0xffffff); this.time.delayedCall(70, () => v.sprite.clearTint());
     const k = u.key + "_hit";
-    if (this.anims.exists(k)) { v.sprite.play(k); v.sprite.once("animationcomplete", () => { if (!u.dead) v.sprite.play(u.key + "_idle"); }); }
+    if (v.art) this.tweens.add({ targets: v.sprite, angle: u.hero ? -6 : 6, yoyo: true, duration: 90 });
+    else if (this.anims.exists(k)) { v.sprite.play(k); v.sprite.once("animationcomplete", () => { if (!u.dead) v.sprite.play(u.key + "_idle"); }); }
     const dir = u.hero ? -1 : 1;
     this.tweens.add({ targets: v.cont, x: v.x + 16 * dir, yoyo: true, duration: 70 });
   }
   attackAnim(u, cb) {
     const v = this.views.get(u.id), dir = u.hero ? 1 : -1;
-    v.sprite.play(u.key + "_attack");
-    v.sprite.once("animationcomplete", () => { if (!u.dead) v.sprite.play(u.key + "_idle"); });
+    if (v.art) this.tweens.add({ targets: v.sprite, angle: 9 * dir, duration: 130, yoyo: true, hold: 120, ease: "Quad.Out" });
+    else { v.sprite.play(u.key + "_attack"); v.sprite.once("animationcomplete", () => { if (!u.dead) v.sprite.play(u.key + "_idle"); }); }
     this.tweens.add({ targets: v.cont, x: v.x + 70 * dir, duration: 150, ease: "Quad.Out", yoyo: true, hold: 120 });
     this.time.delayedCall(180, cb);
   }
@@ -577,7 +589,7 @@ class Battle extends Base {
         for (let h = 0; h < hits; h++) this.time.delayedCall(h * 170, () => { if (S.phase === "enemy" || S.phase === "lost") { if (!e.dead && S.phase !== "lost") this.hit(e, S.P, m.a, false); this.refresh(); } });
         this.time.delayedCall(hits * 170 + 60, () => { if (S.phase === "enemy") after(); });
       });
-    } else { const v = this.views.get(e.id); this.tweens.add({ targets: v.sprite, scaleY: v.s * 1.08, yoyo: true, duration: 160 }); this.time.delayedCall(200, after); }
+    } else { const v = this.views.get(e.id); this.tweens.add({ targets: v.cont, scaleY: 1.07, yoyo: true, duration: 160 }); this.time.delayedCall(200, after); }
   }
   endRound() {
     const S = this.S;
@@ -627,7 +639,8 @@ class Battle extends Base {
     if (this._ended) return; this._ended = true;
     const v = this.views.get("P");
     sfx(this, "downed", 0.8); music(this, false);
-    v.sprite.play(this.S.P.key + "_death");
+    if (v.art) { this.tweens.killTweensOf(v.sprite); this.tweens.add({ targets: v.sprite, angle: -85, alpha: 0.7, duration: 600, ease: "Bounce.Out" }); v.sprite.setTint(0x806868); }
+    else v.sprite.play(this.S.P.key + "_death");
     this.cameras.main.shake(300, 0.01);
     RUN.hp = 0; RUN.battle = null;
     this.time.delayedCall(1600, () => fadeTo(this, "End", { win: false }));

@@ -174,12 +174,37 @@ function music(scene, on) {
   if (!m) { try { m = scene.sound.add("battle", { loop: true, volume: 0.32 }); } catch (e) { return; } }
   if (on && !META.mute) { if (!m.isPlaying) m.play(); } else if (m.isPlaying) m.stop();
 }
+// painted art: hero/enemy keys that have a hand-painted still image, and where each painted backdrop's floor begins
+const ART = { knight: "hero_knight", ninja: "hero_ninja", pirate: "hero_pirate" };
+const BG_SEAM = { bg_crypt: 474 / 941 };
+const SEAM_Y = 340;   // where a painted floor's back edge sits on screen (when the crop allows)
 function bgImage(scene, key, dim = 0) {
   const img = scene.add.image(VIEW.w / 2, H / 2, key);
   const s = Math.max(VIEW.w / img.width, H / img.height); img.setScale(s);
+  if (BG_SEAM[key] !== undefined) {
+    const h = img.height * s, seam = BG_SEAM[key] * h;
+    const top = clamp(SEAM_Y - seam, H - h, 0);
+    img.setOrigin(0.5, 0).setY(top);
+    img.seamY = top + seam;
+  }
   if (dim) scene.add.rectangle(VIEW.w / 2, H / 2, VIEW.w, H, 0x000000, dim);
   return img;
 }
+// a fighter standing with its feet at (x, y). Painted stills get a gentle breathing idle; 3D sprites play their idle loop.
+function artScale(scene, key, target) { const t = scene.textures.get("art_" + key).getSourceImage(); return target / Math.sqrt(t.width * t.height); }
+function fighter(scene, key, x, y, target = 240) {
+  if (ART[key]) {
+    const s = artScale(scene, key, target);
+    const im = scene.add.image(x, y, "art_" + key).setOrigin(0.5, 1).setScale(s);
+    scene.tweens.add({ targets: im, scaleY: s * 1.025, scaleX: s * 0.992, yoyo: true, repeat: -1, duration: 1100 + rnd() * 300, ease: "Sine.InOut" });
+    return im;
+  }
+  const bb = scene.cache.json.get("sprites")[key].bb;
+  const sp = scene.add.sprite(x, y, key + "_idle").setOrigin(0.5 + ((bb[0] + bb[2]) / 2 - 128) / 256, bb[3] / 256).setScale(target / Math.max(bb[2] - bb[0], bb[3] - bb[1]));
+  sp.play(key + "_idle"); sp.anims.setProgress(rnd());
+  return sp;
+}
+
 // floating tooltip: closes on next tap anywhere
 function showTip(scene, x, y, title, body, o = {}) {
   if (scene._tip) scene._tip.destroy();
@@ -363,6 +388,7 @@ class Boot extends Phaser.Scene {
     this.load.on("progress", (p) => { bar.clear(); bar.fillStyle(0x3a2a1c, 1).fillRoundedRect(W / 2 - 200, H / 2, 400, 18, 9); bar.fillStyle(0xffb34a, 1).fillRoundedRect(W / 2 - 200, H / 2, 400 * p, 18, 9); });
     const A = "assets/";
     for (const k of ["crypt", "swamp", "ember", "camp"]) this.load.image("bg_" + k, A + "bg/bg_" + k + ".jpg");
+    for (const [k, f] of Object.entries(ART)) this.load.image("art_" + k, A + "art/" + f + ".webp");
     this.load.image("cardart", A + "ui/cardart.webp"); this.load.image("icons", A + "ui/icons.webp");
     this.load.json("atlas", A + "ui/atlas.json"); this.load.json("sprites", A + "sprites/sprites.json");
     const keys = ["knight", "ninja", "pirate", ...Object.keys(D.E)];
@@ -402,9 +428,9 @@ class Title extends Base {
     this.add.particles(0, 0, "spark", { x: { min: 0, max: W }, y: H + 10, lifespan: 6000, speedY: { min: -60, max: -25 }, speedX: { min: -12, max: 12 }, scale: { start: 0.5, end: 0.1 }, alpha: { start: 0.9, end: 0 }, tint: [0xffa040, 0xff6020, 0xffd070], frequency: 140, blendMode: "ADD" });
     const heroes = ["knight", "ninja", "pirate"];
     heroes.forEach((k, i) => {
-      const sp = this.add.sprite(W / 2 + (i - 1) * 230, 470, k + "_idle").play(k + "_idle").setScale(1.05);
-      sp.anims.setProgress(i * 0.3);
-      this.add.ellipse(sp.x, 560, 170, 30, 0x000000, 0.45).setDepth(-1);
+      const x = W / 2 + (i - 1) * 310;
+      this.add.ellipse(x, 572, 170, 30, 0x000000, 0.45);
+      fighter(this, k, x, 580, 250);
     });
     const t1 = txt(this, W / 2, 112, "TINY ROGUELIKE", 76, GOLD, { title: true, res: 1.5 });
     t1.setStroke("#2a1206", 12).setShadow(0, 6, "#000", 10, true, true);
@@ -436,8 +462,7 @@ class HeroSelect extends Base {
       const h = D.HEROES[k], cx = W / 2 + (i - 1) * (pw + 20), x = cx - pw / 2, y = 92;
       const card = this.add.container(0, 0);
       card.add(panelG(this, x, y, pw, 600, { a: 0.88 }));
-      const sp = this.add.sprite(cx, 236, k + "_idle").play(k + "_idle").setScale(0.92); sp.anims.setProgress(i * 0.3);
-      card.add(this.add.ellipse(cx, 330, 150, 24, 0x000000, 0.5)); card.add(sp);
+      card.add(this.add.ellipse(cx, 330, 150, 24, 0x000000, 0.5)); card.add(fighter(this, k, cx, 336, 205));
       card.add(txt(this, cx, 368, h.name, 28, GOLD, { title: true }));
       card.add(txt(this, cx, 398, h.title, 17, "#d8b890", { title: true }));
       card.add(icon(this, cx - 40, 432, "heart", 26)); card.add(txt(this, cx - 22, 433, h.hp + " HP", 20, "#ff9a9a", { ox: 0 }));

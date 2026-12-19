@@ -152,7 +152,8 @@ class Rest extends Base {
     bgImage(this, "bg_camp", 0.25);
     this.bar = topBar(this);
     const h = D.HEROES[RUN.hero];
-    const sp = this.add.sprite(W * 0.24, 560, h.sprite + "_idle").play(h.sprite + "_idle").setScale(1.1).setOrigin(0.5, 0.86);
+    this.add.ellipse(W * 0.24, 612, 180, 30, 0x000000, 0.45);
+    fighter(this, h.sprite, W * 0.24, 620, 270);
     this.add.particles(W / 2, 560, "spark", { speedY: { min: -120, max: -60 }, speedX: { min: -20, max: 20 }, lifespan: 1400, scale: { start: 0.45, end: 0 }, tint: [0xffa040, 0xffd070], blendMode: "ADD", frequency: 90 });
     txt(this, W / 2, 110, "A Quiet Campfire", 42, GOLD, { title: true });
     const done = RUN.restDone;
@@ -309,9 +310,10 @@ class End extends Base {
     const h = D.HEROES[RUN.hero];
     if (d.win) {
       this.add.particles(0, 0, "spark", { x: { min: 0, max: W }, y: -10, speedY: { min: 60, max: 160 }, lifespan: 5000, scale: { start: 0.6, end: 0.2 }, tint: [0xffd24a, 0xff8a4a, 0x9dff8a, 0x8ad0ff], blendMode: "ADD", frequency: 60 });
-      this.add.sprite(W / 2, 470, h.sprite + "_idle").play(h.sprite + "_idle").setScale(1.1);
+      fighter(this, h.sprite, W / 2, 560, 260);
       sfx(this, "level_up", 0.8);
-    } else { const sp = this.add.sprite(W / 2, 470, h.sprite + "_death").setScale(1.1); sp.setFrame(5); }
+    } else if (ART[h.sprite]) { const im = fighter(this, h.sprite, W / 2, 560, 260); this.tweens.killTweensOf(im); im.setAngle(-80).setTint(0x806868).setPosition(W / 2 - 60, 560); }
+    else { const sp = this.add.sprite(W / 2, 470, h.sprite + "_death").setScale(1.1); sp.setFrame(5); }
     txt(this, W / 2, 96, d.win ? "THE EMBER PEAK IS CONQUERED!" : "YOU HAVE FALLEN", 46, d.win ? GOLD : "#ff7a6a", { title: true });
     txt(this, W / 2, 148, d.win ? h.name + " slew Cinderwing and lived to tell the tale." : h.name + " fell in " + D.ACTS[RUN.act].name + ".", 22, CREAM);
     const st = RUN.stats, mins = Math.round((Date.now() - st.start) / 60000);
