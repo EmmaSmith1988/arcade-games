@@ -351,7 +351,7 @@ class End extends Base {
       scene: [Boot, Title, HeroSelect, MapScene, Battle, Reward, Rest, Shop, EventScene, End, DeckView],
     });
   };
-  const fonts = document.fonts ? Promise.all(["900 20px Cinzel", "700 20px Cinzel", "800 20px 'Alegreya Sans'", "500 20px 'Alegreya Sans'"].map((f) => document.fonts.load(f))) : Promise.resolve();
+  const fonts = document.fonts ? Promise.all(["20px 'New Rocker'", "bold 20px Alegreya", "20px 'Lilita One'"].map((f) => document.fonts.load(f))) : Promise.resolve();
   Promise.race([fonts, new Promise((r) => setTimeout(r, 2500))]).then(go);
 
   let timer = null;

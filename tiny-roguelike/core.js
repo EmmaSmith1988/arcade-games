@@ -4,8 +4,10 @@ const D = window.TRData;
 const H = 720;
 const VIEW = { w: 1280, h: H };
 let ZOOM = 1.5;
-const FONT_T = "Cinzel, Georgia, serif";
-const FONT_B = "'Alegreya Sans', system-ui, sans-serif";
+const FONT_T = "'New Rocker', Georgia, serif";     // titles, card names, headings, buttons
+const FONT_B = "Alegreya, Georgia, serif";            // card text, pop-up text, labels
+const FONT_N = /[?&]num=rocker\b/.test(location.search) ? FONT_T : "'Lilita One', system-ui, sans-serif";   // costs, energy, big numbers
+const T_W = "normal", B_W = "bold";
 const GOLD = "#ffd98a", CREAM = "#f3e3c0";
 const SAVE_KEY = "tiny-roguelike-ember-v1";
 const CARD_W = 168, CARD_H = 236;
@@ -107,11 +109,11 @@ function makeCard(scene, inst, x = 0, y = 0, opts = {}) {
   const fr = scene.add.image(0, 0, ensureFrame(scene, c)).setScale(0.5);
   const art = scene.add.image(-2, -39, "cardart", inst.id).setDisplaySize(146, 110);   // shows through the frame's window
   const R = ZOOM * 1.6;
-  const name = scene.add.text(8, -100, cardName(inst), { fontFamily: FONT_T, fontStyle: "900", fontSize: "13px", color: inst.up ? "#9dff8a" : CREAM, resolution: R }).setOrigin(0.5);
+  const name = scene.add.text(8, -100, cardName(inst), { fontFamily: FONT_T, fontStyle: T_W, fontSize: "14px", color: inst.up ? "#9dff8a" : CREAM, resolution: R }).setOrigin(0.5);
   if (name.width > 114) name.setScale(114 / name.width);
-  const type = scene.add.text(-2, 22, c.t === "curse" ? "Curse" : (RARITY[c.r] + " " + c.t[0].toUpperCase() + c.t.slice(1)), { fontFamily: FONT_B, fontStyle: "800", fontSize: "11px", color: RIM[c.r][0], resolution: R }).setOrigin(0.5);
-  const body = scene.add.text(-2, 66, "", { fontFamily: FONT_B, fontStyle: "800", fontSize: "14px", color: "#2a1a0c", align: "center", wordWrap: { width: CARD_W - 36 }, lineSpacing: -3, resolution: R }).setOrigin(0.5);
-  const cost = scene.add.text(-64, -98, "", { fontFamily: FONT_T, fontStyle: "900", fontSize: "21px", color: "#ffffff", stroke: "#3a1400", strokeThickness: 4, resolution: R }).setOrigin(0.5);
+  const type = scene.add.text(-2, 22, c.t === "curse" ? "Curse" : (RARITY[c.r] + " " + c.t[0].toUpperCase() + c.t.slice(1)), { fontFamily: FONT_B, fontStyle: B_W, fontSize: "11px", color: RIM[c.r][0], resolution: R }).setOrigin(0.5);
+  const body = scene.add.text(-2, 66, "", { fontFamily: FONT_B, fontStyle: B_W, fontSize: "14px", color: "#2a1a0c", align: "center", wordWrap: { width: CARD_W - 36 }, lineSpacing: -3, resolution: R }).setOrigin(0.5);
+  const cost = scene.add.text(-64, -98, "", { fontFamily: FONT_N, fontStyle: "normal", fontSize: "24px", color: "#ffffff", stroke: "#3a1400", strokeThickness: 4, resolution: R }).setOrigin(0.5);
   cont.add([art, fr, name, type, body, cost]);
   cont.setSize(CARD_W, CARD_H);
   cont.inst = inst; cont.parts = { body, cost, name, fr, art };
@@ -128,7 +130,7 @@ function makeCard(scene, inst, x = 0, y = 0, opts = {}) {
 
 // ------------------------------------------------------------------ UI helpers
 function txt(scene, x, y, s, size, color = CREAM, o = {}) {
-  const t = scene.add.text(x, y, s, Object.assign({ fontFamily: o.title ? FONT_T : FONT_B, fontStyle: o.title ? "900" : "800", fontSize: size + "px", color,
+  const t = scene.add.text(x, y, s, Object.assign({ fontFamily: o.num ? FONT_N : o.title ? FONT_T : FONT_B, fontStyle: o.num ? "normal" : o.title ? T_W : B_W, fontSize: size + "px", color,
     stroke: o.stroke === false ? undefined : "#120a06", strokeThickness: o.stroke === false ? 0 : Math.max(2, Math.round(size / 6)), align: o.align || "center",
     resolution: ZOOM * (o.res || 1.25) }, o.wrap ? { wordWrap: { width: o.wrap } } : {}));
   t.setOrigin(o.ox !== undefined ? o.ox : 0.5, o.oy !== undefined ? o.oy : 0.5);
@@ -479,7 +481,7 @@ class Boot extends Phaser.Scene {
     const W = VIEW.w;
     const bar = this.add.graphics();
     this.cameras.main.setZoom(ZOOM).centerOn(W / 2, H / 2);
-    this.add.text(W / 2, H / 2 - 40, "THE EMBER DELVE", { fontFamily: FONT_T, fontStyle: "900", fontSize: "34px", color: GOLD, resolution: ZOOM }).setOrigin(0.5);
+    this.add.text(W / 2, H / 2 - 40, "THE EMBER DELVE", { fontFamily: FONT_T, fontStyle: T_W, fontSize: "36px", color: GOLD, resolution: ZOOM }).setOrigin(0.5);
     this.load.on("progress", (p) => { bar.clear(); bar.fillStyle(0x3a2a1c, 1).fillRoundedRect(W / 2 - 200, H / 2, 400, 18, 9); bar.fillStyle(0xffb34a, 1).fillRoundedRect(W / 2 - 200, H / 2, 400 * p, 18, 9); });
     const A = "assets/";
     for (const k of ["crypt", "swamp", "ember", "camp"]) this.load.image("bg_" + k, A + "bg/bg_" + k + ".jpg");
@@ -527,9 +529,9 @@ class Title extends Base {
       this.add.ellipse(x, 572, 170, 30, 0x000000, 0.45);
       fighter(this, k, x, 580, 250);
     });
-    const t1 = txt(this, W / 2, 112, "TINY ROGUELIKE", 76, GOLD, { title: true, res: 1.5 });
+    const t1 = txt(this, W / 2, 112, "Tiny Roguelike", 84, GOLD, { title: true, res: 1.5 });
     t1.setStroke("#2a1206", 12).setShadow(0, 6, "#000", 10, true, true);
-    txt(this, W / 2, 182, "~  THE EMBER DELVE  ~", 30, "#ffb07a", { title: true });
+    txt(this, W / 2, 182, "~  The Ember Delve  ~", 34, "#ffb07a", { title: true });
     const save = loadRun();
     let y = 640;
     if (save) {

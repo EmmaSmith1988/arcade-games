@@ -14,14 +14,13 @@
 <style>
   /* no-double-tap-zoom: fast taps never zoom the page */
   html, body, button, a, [data-act] { touch-action: manipulation; }
-  @font-face { font-family: "Cinzel"; src: url("assets/fonts/cinzel-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: block; }
-  @font-face { font-family: "Cinzel"; src: url("assets/fonts/cinzel-latin-900-normal.woff2") format("woff2"); font-weight: 900; font-display: block; }
-  @font-face { font-family: "Alegreya Sans"; src: url("assets/fonts/alegreya-sans-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: block; }
-  @font-face { font-family: "Alegreya Sans"; src: url("assets/fonts/alegreya-sans-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-display: block; }
+  @font-face { font-family: "New Rocker"; src: url("assets/fonts/new-rocker-latin-400-normal.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Alegreya"; src: url("assets/fonts/alegreya-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: block; }
+  @font-face { font-family: "Lilita One"; src: url("assets/fonts/lilita-one-latin-400-normal.woff2") format("woff2"); font-display: block; }
   html, body { margin: 0; height: 100%; background: #0a0708; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #game { position: fixed; touch-action: none; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
   #rotate { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 30px;
-    background: rgba(10,7,8,.95); color: #f3e3c0; font-family: Cinzel, Georgia, serif; text-align: center; cursor: pointer; animation: fadein .3s; }
+    background: rgba(10,7,8,.95); color: #f3e3c0; font-family: "New Rocker", Georgia, serif; text-align: center; cursor: pointer; animation: fadein .3s; }
   #rotate.show { display: flex; }
   #rotate svg { width: 190px; height: 190px; overflow: visible; }
   #rotate .ph { transform-origin: 95px 95px; animation: turn 2.6s ease-in-out infinite; }
@@ -30,8 +29,8 @@
   @keyframes arrow { 0%, 15% { opacity: 1; } 35%, 85% { opacity: 0; } 100% { opacity: 1; } }
   @keyframes fadein { from { opacity: 0; } }
   #rotate h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #ffd98a; }
-  #rotate p { margin: 0; font-family: "Alegreya Sans", system-ui, sans-serif; font-size: 16px; opacity: .75; }
-  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3e3c0; font: 900 22px Cinzel, Georgia, serif; letter-spacing: 2px; }
+  #rotate p { margin: 0; font-family: Alegreya, Georgia, serif; font-size: 16px; opacity: .75; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f3e3c0; font: 22px "New Rocker", Georgia, serif; letter-spacing: 2px; }
   canvas { display: block; }
 </style>
 </head>

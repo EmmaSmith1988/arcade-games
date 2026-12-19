@@ -161,7 +161,7 @@ class Battle extends Base {
       const im = icon(this, x, 0, k, big ? 44 : 32);
       infoTarget(this, im, v.x, Math.max(60, v.top - 20), () => (this.selected ? null : [u.name, this.intentText(u)]), { w: 340 });
       v.intent.add(im);
-      if (n) v.intent.add(txt(this, x + 2, 16, n, 20, "#ffffff", { title: true }));
+      if (n) v.intent.add(txt(this, x + 2, 16, n, 22, "#ffffff", { num: true }));
       x += 44;
     });
   }
@@ -197,13 +197,13 @@ class Battle extends Base {
     g.fillStyle(0xffffff, 0.35).fillEllipse(-14, -20, 34, 18);
     const ring = this.add.image(0, 0, "spark").setScale(4.6).setTint(0xffa040).setBlendMode("ADD").setAlpha(0.6);
     this.tweens.add({ targets: ring, alpha: 0.25, scale: 4.2, yoyo: true, repeat: -1, duration: 900 });
-    this.energyT = txt(this, 0, 2, "", 36, "#ffffff", { title: true });
+    this.energyT = txt(this, 0, 2, "", 38, "#ffffff", { num: true });
     orb.add([ring, g, this.energyT]);
     orb.setSize(100, 100).setInteractive().on("pointerup", () => showTip(this, 96, H - 300, "Energy", "Playing a card costs energy (the number in its corner). You get 3 energy at the start of each turn."));
     const pile = (x, label, ic, list, title) => {
       const c = this.add.container(x, H - 52).setDepth(300);
       const gg = this.add.graphics(); gg.fillStyle(0x000000, 0.55).fillRoundedRect(-38, -30, 76, 60, 12); gg.lineStyle(2, 0xc8a060, 1).strokeRoundedRect(-38, -30, 76, 60, 12);
-      const t = txt(this, 14, 12, "", 20, "#ffffff", { title: true });
+      const t = txt(this, 14, 12, "", 22, "#ffffff", { num: true });
       c.add([gg, icon(this, -8, -2, ic, 44), t, txt(this, 0, -40, label, 14, "#d8c0a0")]);
       c.setSize(80, 64).setInteractive({ useHandCursor: true }).on("pointerup", () => { if (!this.busyUI()) openDeck(this, list(), title); });
       c.countT = t; return c;
@@ -463,7 +463,7 @@ class Battle extends Base {
   // ---------------------------------------------------------------- animation helpers
   floatNum(u, n, big, col = "#ffffff") {
     const v = this.views.get(u.id);
-    const t = txt(this, v.x + (rnd() - 0.5) * 50, v.top + 30, String(n), big ? 54 : 40, col, { title: true }).setDepth(850);
+    const t = txt(this, v.x + (rnd() - 0.5) * 50, v.top + 30, String(n), big ? 56 : 42, col, { num: true }).setDepth(850);
     t.setStroke("#2a0606", 8);
     this.tweens.add({ targets: t, y: t.y - 70, duration: 800, ease: "Cubic.Out" });
     this.tweens.add({ targets: t, alpha: 0, delay: 500, duration: 400, onComplete: () => t.destroy() });
