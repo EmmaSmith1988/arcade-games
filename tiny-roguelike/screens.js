@@ -21,16 +21,21 @@ class DeckView extends Base {
       const shown = d.preview === "upgrade" ? Object.assign({}, c, { up: true }) : c;
       const cv = makeCard(this, shown, x0 + (n % cols) * sx, 150 + CARD_H / 2 - 20 + Math.floor(n / cols) * sy);
       list.add(cv);
-      if (d.onPick) {
-        cv.setInteractive({ useHandCursor: true });
-        cv.on("pointerup", (p) => { if (Math.abs(p.worldY - p.downY / 1) > 1e9) return; if (this.moved) return; this.pickCard(i, cv); });
-      }
+      cv.setInteractive({ useHandCursor: true });
+      cardInfo(this, cv);
+      cv.on("pointerup", () => {
+        if (this.moved || cv._held) { cv._held = false; return; }
+        hideHover(this);
+        if (!d.onPick) { cardConfirm(this, c, {}); return; }
+        if (d.confirm) cardConfirm(this, c, Object.assign({}, d.confirm, { onYes: () => this.pickCard(i, cv) }));
+        else this.pickCard(i, cv);
+      });
     });
     const rows = Math.ceil(cards.length / cols), contentH = 150 + rows * sy;
     // header drawn on top of the scrolling list
     const head = this.add.graphics(); head.fillStyle(0x080506, 1).fillRect(0, 0, W, 110); head.lineStyle(2, 0xc8a060, 1).lineBetween(40, 108, W - 40, 108);
     txt(this, W / 2, 44, d.title, 34, GOLD, { title: true });
-    txt(this, W / 2, 84, d.onPick ? (d.hint || "Tap a card to choose it") : cards.length + " cards", 18, "#d8c0a0");
+    txt(this, W / 2, 84, d.onPick ? (d.hint || "Tap a card to choose it") : cards.length + " cards  -  tap a card for a closer look", 18, "#d8c0a0");
     if (!cards.length) txt(this, W / 2, H / 2, "Nothing here yet.", 22, "#b0a090");
     button(this, W - 110, 48, 170, 56, d.onPick && d.cancelable === false ? "Skip" : "Close", () => this.close(), { color: 0x3a4a5a });
     // drag / wheel scrolling
@@ -80,8 +85,10 @@ class Reward extends Base {
     this.bar = topBar(this);
     txt(this, W / 2, 100, kind === "treasure" ? "Treasure!" : kind === "boss" ? "The Boss Falls!" : "Victory!", 44, GOLD, { title: true });
     const pw = 520, x = W / 2 - pw / 2;
-    panelG(this, x, 140, pw, 50 + R.items.length * 78);
-    R.items.forEach((it, i) => {
+    const left = R.items.filter((it) => !it.done);
+    if (left.length) panelG(this, x, 140, pw, 50 + left.length * 78);
+    else txt(this, W / 2, 220, "All collected!", 26, CREAM, { title: true });
+    left.forEach((it, i) => {
       const y = 190 + i * 78;
       let label, ic;
       if (it.t === "gold") { label = "+" + it.n + " gold"; ic = "coin"; }
@@ -114,7 +121,9 @@ class Reward extends Base {
     ids.forEach((id, i) => {
       const cv = makeCard(this, mkCard(id), W / 2 + (i - (n - 1) / 2) * sx, 380).setScale(0);
       this.tweens.add({ targets: cv, scale: 1.3, delay: i * 90, duration: 260, ease: "Back.Out" });
-      cv.setInteractive({ useHandCursor: true }).on("pointerup", () => { sfx(this, "confirm"); c.destroy(); cb(id); });
+      cv.setInteractive({ useHandCursor: true });
+      cardInfo(this, cv);
+      cv.on("pointerup", () => { if (cv._held) { cv._held = false; return; } hideHover(this); cardConfirm(this, cv.inst, { title: "Add this card to your deck?", yes: "Take Card", onYes: () => { sfx(this, "confirm"); c.destroy(); cb(id); } }); });
       c.add(cv);
     });
     c.add(button(this, W / 2, H - 70, 220, 58, "Skip", () => c.destroy(), { color: 0x3a4a5a }));
@@ -168,7 +177,7 @@ class Rest extends Base {
       const up = RUN.deck.filter(canUpgrade);
       opt(420, "upgrade", "Smith", "Upgrade a card", () => {
         const list = RUN.deck.filter(canUpgrade);
-        openDeck(this, list, "Upgrade a Card", { preview: "upgrade", hint: "Showing the upgraded versions - tap one to upgrade it", onPick: (i) => { list[i].up = true; sfx(this, "level_up"); this.done(cardName(list[i]) + " upgraded!"); } });
+        openDeck(this, list, "Upgrade a Card", { hint: "Tap a card to compare it with its upgrade", confirm: { title: "Upgrade this card?", compareUp: true, yes: "Upgrade" }, onPick: (i) => { list[i].up = true; sfx(this, "level_up"); this.done(cardName(list[i]) + " upgraded!"); } });
       }, up.length > 0);
     } else {
       txt(this, ox, 300, RUN.restDone, 26, CREAM, { title: true });
@@ -205,7 +214,14 @@ class Shop extends Base {
       const cv = makeCard(this, mkCard(it.id), x, y).setScale(0.92);
       if (it.sold) { cv.setAlpha(0.25); txt(this, x, y, "SOLD", 30, "#ff9a7a", { title: true }); return; }
       this.priceTag(x, y + CARD_H * 0.46 + 18, it.p);
-      cv.setInteractive({ useHandCursor: true }).on("pointerup", () => this.buy(it, () => RUN.deck.push(mkCard(it.id)), cardName({ id: it.id })));
+      cv.setInteractive({ useHandCursor: true });
+      cardInfo(this, cv);
+      cv.on("pointerup", () => {
+        if (cv._held) { cv._held = false; return; }
+        hideHover(this);
+        const ok = RUN.gold >= it.p;
+        cardConfirm(this, cv.inst, { title: ok ? "Buy " + cardName(cv.inst) + " for " + it.p + " gold?" : "You need " + it.p + " gold for this card", yes: ok ? "Buy" : "Not enough gold", enabled: ok, onYes: () => this.buy(it, () => RUN.deck.push(mkCard(it.id)), cardName({ id: it.id })) });
+      });
     });
     // relics + tonics + removal
     const row = 560, items = [...S.relics.map((r) => ["relic", r]), ...S.tonics.map((t) => ["tonic", t]), ["remove", null]];
@@ -227,7 +243,7 @@ class Shop extends Base {
           else if (t === "tonic") { if (RUN.tonics.length >= RUN.maxTonics) { toast(this, "Your tonic bag is full", "#ff9a7a"); return; } this.buy(it, () => RUN.tonics.push(it.k), name); }
           else {
             if (RUN.gold < price) { toast(this, "Not enough gold", "#ff9a7a"); return; }
-            openDeck(this, RUN.deck, "Remove a Card", { hint: "Tap the card to remove forever", onPick: (k) => { RUN.gold -= price; RUN.removeCost += 25; RUN.deck.splice(k, 1); S.removed = true; sfx(this, "coin"); saveAll(); this.scene.restart(); } });
+            openDeck(this, RUN.deck, "Remove a Card", { hint: "Tap the card you want to remove", confirm: { title: "Remove this card forever for " + price + " gold?", yes: "Remove" }, onPick: (k) => { RUN.gold -= price; RUN.removeCost += 25; RUN.deck.splice(k, 1); S.removed = true; sfx(this, "coin"); saveAll(); this.scene.restart(); } });
           }
         }, { yes: "Buy", no: "Not now" });
       });
@@ -293,7 +309,7 @@ class EventScene extends Base {
       giveCard: (r) => { const id = pick(cardPool(r)); RUN.deck.push(mkCard(id)); return "You gained " + D.C[id].name + " (" + RARITY[r] + ")."; },
       addCurse: (id) => RUN.deck.push(mkCard(id)),
       upgradeRandom: (n) => { const l = shuffle(RUN.deck.filter(canUpgrade)).slice(0, n); l.forEach((c) => (c.up = true)); return l.length ? "Upgraded: " + l.map(cardName).join(", ") + "." : "Nothing happens."; },
-      chooseRemove: () => openDeck(sc, RUN.deck, "Remove a Card", { hint: "Tap a card to wash it away", onPick: (k) => { const c = RUN.deck.splice(k, 1)[0]; sc.finish(cardName(c) + " is washed away."); } }),
+      chooseRemove: () => openDeck(sc, RUN.deck, "Remove a Card", { hint: "Tap a card to wash it away", confirm: { title: "Wash this card away for good?", yes: "Remove" }, onPick: (k) => { const c = RUN.deck.splice(k, 1)[0]; sc.finish(cardName(c) + " is washed away."); } }),
     };
   }
 }

@@ -104,6 +104,7 @@ class Battle extends Base {
     v.hpT = txt(this, 0, 21, "", 15, "#ffffff"); v.cont.add(v.hpT);
     v.guardC = this.add.container(-bw / 2 - 4, 21); v.guardC.add(icon(this, 0, 0, "kw_guard", 34)); v.guardT = txt(this, 0, 1, "", 15, "#ffffff"); v.guardC.add(v.guardT); v.cont.add(v.guardC);
     v.stat = this.add.container(0, 50); v.cont.add(v.stat);
+    infoTarget(this, v.guardC.setSize(36, 36), x - bw / 2 - 4, GY - 150, () => ["Guard " + u.guard, D.KW.guard.t]);
     // intent
     if (!u.hero) {
       v.intent = this.add.container(0, v.top - GY - 30); v.cont.add(v.intent);
@@ -137,7 +138,9 @@ class Battle extends Base {
     list.forEach(([k, n], i) => {
       const x = (i - (list.length - 1) / 2) * 32;
       const key = k.startsWith("p_") ? POWER_ICON[k.slice(2)] : "kw_" + k;
-      v.stat.add(icon(this, x, 0, key, 28));
+      const im = icon(this, x, 0, key, 28);
+      infoTarget(this, im, v.x + x, GY - 150, () => k.startsWith("p_") ? [POWER_NAME[k.slice(2)], POWER_TXT[k.slice(2)](n)] : [D.KW[k].n + " " + n, D.KW[k].t]);
+      v.stat.add(im);
       if (!(k === "p_fortify" || k === "p_trained")) v.stat.add(txt(this, x + 10, 9, String(n), 13, "#ffffff"));
     });
     if (v.intent) this.drawIntent(u, v);
@@ -155,7 +158,9 @@ class Battle extends Base {
     let x = -(parts.length - 1) * 22;
     parts.forEach(([k, n], i) => {
       const big = i === 0;
-      v.intent.add(icon(this, x, 0, k, big ? 44 : 32));
+      const im = icon(this, x, 0, k, big ? 44 : 32);
+      infoTarget(this, im, v.x, Math.max(60, v.top - 20), () => (this.selected ? null : [u.name, this.intentText(u)]), { w: 340 });
+      v.intent.add(im);
       if (n) v.intent.add(txt(this, x + 2, 16, n, 20, "#ffffff", { title: true }));
       x += 44;
     });
@@ -172,13 +177,13 @@ class Battle extends Base {
     if (m.heal) s.push("Heal " + m.heal + " HP");
     return "Intends to: " + s.join(", ") + ".";
   }
-  unitInfo(u) {
+  unitInfo(u, hover) {
     const v = this.views.get(u.id), lines = [];
     if (!u.hero) lines.push(this.intentText(u));
     for (const k of STATUS_ORDER) if (u[k] > 0) lines.push(D.KW[k].n + " " + u[k] + ": " + D.KW[k].t);
     for (const [k, n] of Object.entries(u.powers || {})) if (n) lines.push(POWER_TXT[k](n));
     if (u.guard > 0) lines.push("Guard " + u.guard + ": " + D.KW.guard.t);
-    showTip(this, v.x, Math.max(60, v.top - 10), u.name + "  (" + u.hp + "/" + u.maxHp + ")", lines.join("\n") || "No special effects.", { w: 360 });
+    showTip(this, v.x + (u.hero ? 1 : -1) * (v.bw / 2 + 200), Math.max(60, v.top), u.name + "  (" + u.hp + "/" + u.maxHp + ")", lines.join("\n") || "No special effects.", { w: 360, hover });
   }
 
   // ---------------------------------------------------------------- HUD: energy, piles, end turn
@@ -242,7 +247,8 @@ class Battle extends Base {
     cv.setDepth(400 + this.handViews.length);
     if (fromPile) cv.setScale(0.25).setAlpha(0);
     cv.setInteractive({ useHandCursor: true });
-    cv.on("pointerdown", (p) => { if (this.S.phase !== "player" || this._tip) return; this.press = { cv, x: p.worldX, y: p.worldY }; });
+    cv.on("pointerdown", (p) => { hideHover(this); if (this.S.phase !== "player" || this._tip) return; this.press = { cv, x: p.worldX, y: p.worldY }; });
+    cardInfo(this, cv);
     this.handViews.push(cv);
     this.refreshCard(cv);
     return cv;
@@ -292,16 +298,27 @@ class Battle extends Base {
       y += h + 6;
     }
   }
+  hoverUnits(p) {
+    let u = this.enemyAt(p.worldX, p.worldY);
+    if (!u) { const pv = this.views.get("P"); if (pv && Phaser.Geom.Rectangle.Contains(pv.zone, p.worldX, p.worldY)) u = this.S.P; }
+    if (u === this._hovU) return;
+    if (this._hovU) hideHover(this);
+    this._hovU = u;
+    if (u && !this._tip) this.unitInfo(u, true);
+  }
   enemyAt(x, y) {
     for (const e of this.S.enemies) { if (e.dead) continue; const v = this.views.get(e.id); if (Phaser.Geom.Rectangle.Contains(v.zone, x, y)) return e; }
     return null;
   }
   setupInput() {
     this.input.on("pointermove", (p) => {
+      if (!this.press && !IS_TOUCH && !this.dragging) this.hoverUnits(p);
       if (!this.press || this.S.phase !== "player") return;
       const { cv } = this.press;
       if (!this.dragging && Phaser.Math.Distance.Between(p.worldX, p.worldY, this.press.x, this.press.y) > 14) {
-        this.dragging = cv; if (this.selected !== cv) this.select(cv);
+        if (this._holdT) { this._holdT.remove(); this._holdT = null; }
+        if (cv._held) return;
+        this.dragging = cv; hideHover(this); if (this.selected !== cv) this.select(cv);
         this.tweens.killTweensOf(cv); cv.setScale(1.08).setDepth(800);
       }
       if (this.dragging) {
@@ -314,6 +331,7 @@ class Battle extends Base {
       const S = this.S;
       if (S.phase !== "player") { this.press = null; this.dragging = null; return; }
       const press = this.press; this.press = null;
+      if (press && press.cv._held) { press.cv._held = false; return; }
       if (this.dragging) {
         const cv = this.dragging; this.dragging = null;
         const c = D.C[cv.inst.id];

@@ -206,8 +206,11 @@ function fighter(scene, key, x, y, target = 240) {
 }
 
 // floating tooltip: closes on next tap anywhere
+// PCs get hover pop-ups; phones (no hover) get tap pop-ups and press-and-hold on cards
+const IS_TOUCH = !!(window.matchMedia && matchMedia("(hover: none)").matches) && !/[?&]pc\b/.test(location.search);
 function showTip(scene, x, y, title, body, o = {}) {
   if (scene._tip) scene._tip.destroy();
+  if (scene._hoverTip) { scene._hoverTip.destroy(); scene._hoverTip = null; }
   const w = o.w || 300;
   const c = scene.add.container(0, 0).setDepth(900);
   const t1 = txt(scene, 0, 0, title, 19, GOLD, { title: true, ox: 0, oy: 0 });
@@ -215,10 +218,101 @@ function showTip(scene, x, y, title, body, o = {}) {
   const h = 22 + t1.height + 6 + t2.height + 8;
   const px = clamp(x - w / 2, 8, VIEW.w - w - 8), py = clamp(y, 8, H - h - 8);
   c.add(panelG(scene, px, py, w, h, { r: 10 })); t1.setPosition(px + 14, py + 10); t2.setPosition(px + 14, py + 14 + t1.height); c.add([t1, t2]);
+  if (o.hover) { scene._tip = null; scene._hoverTip = c; return c; }
   scene._tip = c;
   scene.time.delayedCall(30, () => scene.input.once("pointerdown", () => { if (scene._tip === c) { c.destroy(); scene._tip = null; } }));
   return c;
 }
+function hideHover(scene) { if (scene._hoverTip) { scene._hoverTip.destroy(); scene._hoverTip = null; } }
+// make any object show a pop-up: hover on PC, tap on phone. getTip() returns [title, body] (or null)
+function infoTarget(scene, obj, x, y, getTip, o = {}) {
+  obj.setInteractive({ useHandCursor: !!o.cursor });
+  if (IS_TOUCH) {
+    if (!o.noTap) obj.on("pointerup", (p, lx, ly, ev) => { const t = getTip(); if (t) { showTip(scene, x, y, t[0], t[1], { w: o.w }); ev && ev.stopPropagation && ev.stopPropagation(); scene._tipTapped = scene.time.now; } });
+  } else {
+    obj.on("pointerover", () => { const t = getTip(); if (t) showTip(scene, x, y, t[0], t[1], { w: o.w, hover: true }); });
+    obj.on("pointerout", () => hideHover(scene));
+  }
+  return obj;
+}
+function kwText(inst) { return (D.C[inst.id].kw || []).map((k) => D.KW[k].n + ": " + D.KW[k].t).join("\n"); }
+// keyword explanations panel, top-left at (x, y)
+function kwPanel(scene, kws, x, y, pw = 280) {
+  const c = scene.add.container(0, 0);
+  for (const k of kws) {
+    const d = D.KW[k];
+    const t = txt(scene, 0, 0, d.t, 15, CREAM, { ox: 0, oy: 0, wrap: pw - 54, align: "left", stroke: false });
+    const h = Math.max(52, t.height + 36);
+    c.add(panelG(scene, x, y, pw, h, { r: 10, lw: 2 }));
+    c.add(icon(scene, x + 24, y + 26, "kw_" + k, 30));
+    c.add(txt(scene, x + 46, y + 14, d.n, 16, GOLD, { title: true, ox: 0 }));
+    t.setPosition(x + 46, y + 28); c.add(t);
+    y += h + 6;
+  }
+  c.bottom = y;
+  return c;
+}
+// big card view with optional before/after upgrade comparison and Confirm / Cancel buttons
+function cardConfirm(scene, inst, o = {}) {
+  const W = VIEW.w, c = scene.add.container(0, 0).setDepth(985);
+  c.add(scene.add.rectangle(W / 2, H / 2, W, H, 0x050304, 0.9).setInteractive());
+  if (o.title) c.add(txt(scene, W / 2, 56, o.title, 30, GOLD, { title: true }));
+  const up = o.compareUp ? Object.assign({}, inst, { up: true }) : null;
+  const kws = [...new Set([...(D.C[inst.id].kw || [])])];
+  const sc = 1.55, cy = H / 2 - 20;
+  const panelW = 280, hasKw = kws.length > 0;
+  if (up) {
+    const gap = 70, total = CARD_W * sc * 2 + gap + (hasKw ? panelW + 30 : 0);
+    const x0 = W / 2 - total / 2 + (CARD_W * sc) / 2;
+    c.add(makeCard(scene, inst, x0, cy).setScale(sc));
+    c.add(txt(scene, x0, cy - (CARD_H * sc) / 2 - 22, "Now", 20, CREAM, { title: true }));
+    c.add(txt(scene, x0 + (CARD_W * sc) / 2 + gap / 2, cy, "\u2192", 54, GOLD, { title: true }));
+    const x1 = x0 + CARD_W * sc + gap;
+    c.add(makeCard(scene, up, x1, cy).setScale(sc));
+    c.add(txt(scene, x1, cy - (CARD_H * sc) / 2 - 22, "Upgraded", 20, "#9dff8a", { title: true }));
+    if (hasKw) c.add(kwPanel(scene, kws, x1 + (CARD_W * sc) / 2 + 30, cy - (CARD_H * sc) / 2, panelW));
+  } else {
+    const total = CARD_W * sc + (hasKw ? panelW + 30 : 0), x0 = W / 2 - total / 2 + (CARD_W * sc) / 2;
+    c.add(makeCard(scene, inst, x0, cy).setScale(sc));
+    if (hasKw) c.add(kwPanel(scene, kws, x0 + (CARD_W * sc) / 2 + 30, cy - (CARD_H * sc) / 2, panelW));
+  }
+  const close = () => { c.destroy(); if (o.onCancel) o.onCancel(); };
+  const by = H - 52;
+  if (o.yes) {
+    const ok = o.enabled !== false;
+    c.add(button(scene, W / 2 - 130, by, 230, 60, o.yes, () => { c.destroy(); o.onYes(); }, { color: 0x2a6a3a, enabled: ok }));
+    c.add(button(scene, W / 2 + 130, by, 230, 60, "Cancel", close, { color: 0x4a4440 }));
+  } else c.add(button(scene, W / 2, by, 230, 60, "Close", close, { color: 0x4a4440 }));
+  return c;
+}
+// press-and-hold (phone) or hover (PC) on a card shows its keyword help / a big view
+function cardInfo(scene, cv) {
+  const inst = cv.inst;
+  if (!IS_TOUCH) {
+    cv.on("pointerover", () => { if (scene.dragging || scene.selected === cv) return; const k = kwText(inst); if (k) showTip(scene, cv.x, Math.max(60, cv.y - (CARD_H * cv.scale) / 2 - 120), cardName(inst), k, { w: 340, hover: true }); });
+    cv.on("pointerout", () => hideHover(scene));
+    return;
+  }
+  if (!scene._holdHooked) {
+    scene._holdHooked = true;
+    scene.input.on("pointerup", () => { if (scene._holdT) { scene._holdT.remove(); scene._holdT = null; } if (scene._inspect) { scene._inspect.destroy(); scene._inspect = null; } });
+  }
+  cv.on("pointerdown", (p) => {
+    cv._held = false;
+    const sx = p.x, sy = p.y;
+    if (scene._holdT) scene._holdT.remove();
+    scene._holdT = scene.time.delayedCall(420, () => {
+      scene._holdT = null;
+      if (!p.isDown || Math.hypot(p.x - sx, p.y - sy) > 14 * ZOOM || scene.dragging) return;
+      cv._held = true;
+      const c = cardConfirm(scene, inst, {});
+      c.list[c.list.length - 1].setVisible(false);   // no Close button while holding
+      c.add(txt(scene, VIEW.w / 2, H - 50, "Let go to close", 18, "#d8c0a0"));
+      scene._inspect = c;
+    });
+  });
+}
+
 function toast(scene, s, col = GOLD, y = H * 0.36) {
   const t = txt(scene, VIEW.w / 2, y, s, 30, col, { title: true }).setDepth(950).setAlpha(0).setScale(0.8);
   scene.tweens.add({ targets: t, alpha: 1, scale: 1, duration: 220, ease: "Back.Out" });
@@ -339,7 +433,8 @@ function topBar(scene, o = {}) {
       tonGroup.add(slot);
       if (k) {
         const im = icon(scene, x, 26, "tonic_" + k, 30).setInteractive({ useHandCursor: true });
-        im.on("pointerup", () => { if (o.onTonic) o.onTonic(i, k, im); else showTip(scene, x, 62, D.TONICS[k].name, D.TONICS[k].txt + "\n(Use it during a battle.)"); });
+        if (!IS_TOUCH) { im.on("pointerover", () => showTip(scene, x, 62, D.TONICS[k].name, D.TONICS[k].txt + (o.onTonic ? "\n(Click to drink.)" : "\n(Use it during a battle.)"), { hover: true })); im.on("pointerout", () => hideHover(scene)); }
+        im.on("pointerup", () => { hideHover(scene); if (o.onTonic) o.onTonic(i, k, im); else if (IS_TOUCH) showTip(scene, x, 62, D.TONICS[k].name, D.TONICS[k].txt + "\n(Use it during a battle.)"); });
         tonGroup.add(im);
       }
     }
@@ -347,8 +442,8 @@ function topBar(scene, o = {}) {
     const rx0 = tonX + RUN.maxTonics * 40 + 18, maxR = Math.floor((W - 200 - rx0) / 38);
     RUN.relics.slice(0, maxR).forEach((k, i) => {
       const x = rx0 + i * 38;
-      const im = icon(scene, x, 26, "relic_" + k, 32).setInteractive({ useHandCursor: true });
-      im.on("pointerup", () => showTip(scene, x, 62, D.RELICS[k].name, D.RELICS[k].txt));
+      const im = icon(scene, x, 26, "relic_" + k, 32);
+      infoTarget(scene, im, x, 62, () => [D.RELICS[k].name, D.RELICS[k].txt]);
       im.relic = k; relGroup.add(im);
     });
   };
