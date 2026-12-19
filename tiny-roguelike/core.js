@@ -14,7 +14,7 @@ function computeView() {
   const el = document.getElementById("game");
   const cw = el.clientWidth || innerWidth, ch = el.clientHeight || innerHeight;
   const asp = cw / Math.max(1, ch);
-  VIEW.w = Math.round(Math.max(1060, Math.min(1600, H * asp)));
+  VIEW.w = Math.round(Math.max(1060, Math.min(2200, H * asp)));
   const dpr = window.devicePixelRatio || 1;
   ZOOM = Math.max(1, Math.min(2, Math.round(((Math.min(ch, cw / (VIEW.w / H)) * dpr) / H) * 4) / 4));
 }

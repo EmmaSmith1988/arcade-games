@@ -68,11 +68,13 @@ class Battle extends Base {
   }
 
   // ---------------------------------------------------------------- unit visuals
+  // fighters stand on a stage at most 1750 wide, centred, so very wide screens don't push them to the edges
+  stageX(f) { const SW = Math.min(this.W, 1750); return (this.W - SW) / 2 + SW * f; }
   enemyX(e) {
-    const W = this.W, n = e.n;
-    if (n === 1) return W * 0.72;
-    if (n === 2) return W * (0.62 + e.slot * 0.2);
-    return W * (0.54 + e.slot * 0.155);
+    const n = e.n;
+    if (n === 1) return this.stageX(0.72);
+    if (n === 2) return this.stageX(0.62 + e.slot * 0.2);
+    return this.stageX(0.54 + e.slot * 0.155);
   }
   makeUnitView(u) {
     const art = !!ART[u.key];
@@ -83,7 +85,7 @@ class Battle extends Base {
       const size = Math.max(bb[2] - bb[0], (bb[3] - bb[1]) * 1.05);
       s = (u.hero ? 232 : clamp(200 * u.scale, 110, 310)) / size;
     }
-    const x = u.hero ? this.W * 0.2 : this.enemyX(u);
+    const x = u.hero ? this.stageX(0.2) : this.enemyX(u);
     const lift = u.fly ? 36 : 0;
     const v = { u, x, s, art, top: GY - lift - (bb[3] - bb[1]) * s, cont: this.add.container(x, GY) };
     v.shadow = this.add.ellipse(0, 2, Math.min(200, (bb[2] - bb[0]) * s * 0.72), 20, 0x000000, 0.5);
